@@ -129,7 +129,7 @@ def _briefing():
 
 
 def _testi():
-    from plancia import agente, jarvis, mcp, recap, setup_claude
+    from plancia import agente, jarvis, mcp, recap, riepiloghi, setup_claude
 
     # La skill nomina la cartella da cui e' installata Plancia: e' quella di
     # chi la usa (sotto la sua casa ci puo' essere il suo nome), non un testo
@@ -152,7 +152,7 @@ def _testi():
     testi["istruzioni del server MCP"] = _istruzioni_del_server(mcp)
     testi["prompt dell'assistente vocale (agente)"] = agente.ISTRUZIONI
     testi["prompt di Jarvis"] = jarvis.ISTRUZIONI_SICURE
-    testi["prompt del riepilogo"] = recap.PROMPT
+    testi["prompt del riepilogo"] = riepiloghi.PROMPT
     testi["prompt della domanda a voce"] = recap.DOMANDA
     testi["briefing"] = _briefing()
     testi["avvisi dell'hook di sessione"] = "\n".join(

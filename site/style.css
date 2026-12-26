@@ -1,397 +1,89 @@
-/* Il sito di Plancia.
- *
- * Stessa voce dell'app: serif per i titoli, monospaziato per i numeri, sans per
- * il resto. Un accento solo. Qui però c'è più aria: una pagina che deve
- * convincere respira più di uno strumento che deve informare.
- *
- * Font vendorizzati in locale, stessi file e stessa licenza della dashboard
- * (vedi font/LICENSE-fonts.txt): nessuna richiesta a Google a runtime. La
- * scala --t-* è la stessa dell'app dove un valore combacia, più due gradini
- * che l'app non ha (--t-hero, --t-lead) per il titolo e il paragrafo del
- * hero: anche il hero, che deve convincere più che informare, sta sulla
- * scala e non su una taglia scritta a mano. La prova sui font-size di
- * web/style.css non copre questo file (è un altro CSS): qui la stessa
- * regola la applica tools/prove/sito.py.
- */
-
-@font-face {
-  font-family: "Fraunces";
-  font-style: normal;
-  font-weight: 300 700;
-  font-display: swap;
-  src: url("font/fraunces.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Fraunces";
-  font-style: normal;
-  font-weight: 300 700;
-  font-display: swap;
-  src: url("font/fraunces-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("font/plex-sans.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("font/plex-sans-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("font/plex-mono-400.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("font/plex-mono-400-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("font/plex-mono-500.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("font/plex-mono-500-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
+/* Il sito di Plancia, con lo stesso linguaggio della dashboard (web/style.css): font di
+   sistema, superfici piene, un accento solo, chiaro e scuro. Nessuna richiesta a terzi. */
 :root {
-  --ink-0: #090c11;
-  --ink-1: #0e1219;
-  --ink-2: #141922;
-  --line: #1e2530;
-  --line-strong: #2b3441;
-  --text: #e7ebf2;
-  --text-2: #9aa4b4;
-  --text-3: #808a9a;
-  --amber: #e8934e;
-  --amber-soft: rgba(232, 147, 78, .12);
-  --amber-line: rgba(232, 147, 78, .3);
-  --codex: #8fb8d9;
-  --nominal: #5cb87f;
-
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
-  --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px; --s10: 144px;
-
-  --r-tag: 3px; --r-card: 10px; --r-panel: 14px; --r-pill: 999px;
-
-  --serif: "Fraunces", ui-serif, "New York", "Iowan Old Style", Palatino, Georgia, serif;
-  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
-
-  /* stessa scala della dashboard (web/style.css): qui si usa solo dove un
-     valore combacia già, il resto del sito resta a misura libera. Stessa
-     regola dei due pesi: 400/600 per sans e serif, ma 400/500 per il mono
-     (IBM Plex Mono non ha un 600 vendorizzato, vedi il commento su html
-     più sotto e web/style.css). --t-hero e --t-lead sono i due gradini che
-     il resto della scala non ha (il hero deve poter crescere con il
-     viewport più della dashboard): stanno sulla stessa scala, non fuori
-     da essa, e la prova su .apertura/.sotto/.patto controlla che non ci
-     sia più nessun font-size scritto a mano lì dentro. */
-  --t-xs: 11px; --t-sm: 12.5px; --t-md: 14px; --t-lg: 17px; --t-xl: 22px; --t-display: 30px;
-  --t-hero: clamp(38px, 5.2vw, 60px); --t-lead: clamp(17px, 2.1vw, 20px);
-
-  --leggio: 1120px;
+  color-scheme: light dark;
+  --bg: #ffffff; --bg-2: #f5f5f7; --text: #1d1d1f; --text-2: #55555c; --line: rgba(60, 60, 67, .16);
+  --accent: #0a62d9; --accent-text: #ffffff;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-/* Guardia contro la sintesi del grassetto: IBM Plex Mono ha solo i pesi 400 e
-   500, quindi un 600 su var(--mono) verrebbe ingrassato artificialmente dal
-   browser invece di restare sul 500 vero (vedi web/style.css per la stessa
-   regola e la misura). */
-html { font-synthesis: none; }
-
-body {
-  background: var(--ink-0);
-  color: var(--text);
-  font: 400 16px/1.6 var(--sans);
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1c1c1e; --bg-2: #2a2a2d; --text: #f5f5f7; --text-2: #b4b4bc; --line: rgba(235, 235, 245, .14); --accent: #4a97ff;
+    --accent-text: #0b1220; }
 }
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font: 400 1.125rem/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+html[lang="en"] [data-lingua="it"], html[lang="it"] [data-lingua="en"] { display: none; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--accent); }
+code { font-family: var(--mono); font-size: .92em; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 
-/* la trama di fondo: due aloni larghissimi, appena percepibili */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(900px 520px at 78% -8%, rgba(232, 147, 78, .07), transparent 70%),
-    radial-gradient(760px 480px at 6% 22%, rgba(143, 184, 217, .05), transparent 72%);
+.riga-testa, main { width: min(1240px, 100%); margin-inline: auto; padding-inline: clamp(18px, 4vw, 40px); }
+header { border-bottom: 1px solid var(--line); }
+.riga-testa { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding-block: 14px; }
+.marchio { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.25rem; color: inherit; text-decoration: none; }
+nav { display: flex; align-items: center; gap: 8px 22px; flex-wrap: wrap; margin-left: auto; }
+nav > a, footer a { color: var(--text); text-decoration: none; padding: 6px 0; }
+nav > a:hover, footer a:hover { color: var(--accent); }
+.lingua { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--bg-2); }
+.lingua button { font: inherit; font-size: 1rem; color: var(--text); background: none; border: 0; border-radius: 7px; padding: 5px 12px; cursor: pointer; }
+.lingua button[aria-pressed="true"] { background: var(--bg); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+
+section { padding-top: clamp(56px, 8vw, 104px); }
+section.apertura { padding-top: clamp(36px, 5vw, 68px); }
+h1, h2, h3 { line-height: 1.12; letter-spacing: -.015em; text-wrap: balance; }
+h1 { font-size: clamp(2.25rem, 5.4vw, 4rem); font-weight: 750; max-width: 18ch; }
+h2 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); font-weight: 700; margin-bottom: 18px; }
+h3 { font-size: 1.375rem; font-weight: 700; }
+p { color: var(--text-2); text-wrap: pretty; }
+p + p { margin-top: 14px; }
+.sotto { font-size: clamp(1.1875rem, 1.8vw, 1.4375rem); max-width: 46em; margin-top: 20px; }
+.largo { max-width: 46em; }
+.tasti { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.tasto { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 11px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font-weight: 600; text-decoration: none; }
+.tasto:hover { border-color: var(--accent); }
+.tasto.primo { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+.vetrina { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .262fr); gap: clamp(12px, 2vw, 28px); align-items: end; margin-top: clamp(32px, 4vw, 52px); }
+.vetrina img, .doppia > a img, .scheda img { border-radius: 12px; border: 1px solid var(--line); width: 100%; background: var(--bg-2); }
+.doppia { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+.doppia.inversa > div { order: 2; }
+.doppia.inversa > a { justify-self: center; max-width: 440px; }
+.schede { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px clamp(24px, 3vw, 40px); margin-top: 28px; }
+.scheda figcaption { padding-top: 16px; }
+.scheda p { margin-top: 6px; }
+pre { background: var(--bg-2); border-radius: 12px; padding: 24px; overflow-x: auto; font-size: 1.0625rem; line-height: 1.8; }
+dl { margin-top: 28px; border-top: 1px solid var(--line); }
+dl > div { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+dt { font-weight: 600; }
+dd { color: var(--text-2); }
+.prezzi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2vw, 28px); }
+.prezzi > div { background: var(--bg-2); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.prezzi p { margin: 0; }
+.cifra { font-size: 2.5rem; font-weight: 700; color: var(--text); line-height: 1.1; }
+.cifra small { font-size: 1.0625rem; font-weight: 400; color: var(--text-2); }
+.prezzi .tasto { margin-top: auto; }
+details { border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; padding: 18px 0; font-weight: 600; font-size: 1.1875rem; }
+details p { padding-bottom: 20px; max-width: 46em; }
+footer { margin-top: clamp(64px, 9vw, 120px); border-top: 1px solid var(--line); }
+footer span { margin-left: auto; color: var(--text-2); }
+footer a span { margin: 0; color: inherit; }
+
+@media (max-width: 760px) {
+  nav { margin-left: 0; width: 100%; }
+  .lingua { margin-left: auto; }
+  .doppia, .schede, .prezzi { grid-template-columns: minmax(0, 1fr); }
+  .doppia.inversa > div { order: 0; }
+  /* al telefono si guarda la pagina com'e' sul telefono: quella larga sarebbe illeggibile */
+  .vetrina { grid-template-columns: minmax(0, 1fr); }
+  .vetrina > a:first-child { display: none; }
+  .telefono { justify-self: center; max-width: 340px; }
+  dl > div { grid-template-columns: minmax(0, 1fr); }
+  footer span { margin-left: 0; }
 }
-
-.wrap { width: min(100% - 40px, var(--leggio)); margin-inline: auto; position: relative; z-index: 1; }
-
-a { color: inherit; }
-
-h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.02em; line-height: 1.1; }
-
-.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-
-/* --------------------------------------------------------------- barra */
-
-header.barra {
-  position: sticky; top: 0; z-index: 40;
-  backdrop-filter: saturate(1.4) blur(14px);
-  background: rgba(9, 12, 17, .78);
-  border-bottom: 1px solid transparent;
-  transition: border-color 240ms;
-}
-header.barra.attaccata { border-bottom-color: var(--line); }
-header.barra .wrap { display: flex; align-items: center; gap: var(--s5); height: 62px; }
-
-.marchio { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.marchio .nome { font-family: var(--serif); font-size: 19px; letter-spacing: -.01em; }
-.bussola { width: 22px; height: 22px; flex: none; display: block; }
-
-nav.menu { display: flex; gap: var(--s5); margin-left: auto; align-items: center; }
-nav.menu a { color: var(--text-2); text-decoration: none; font-size: var(--t-md); transition: color 140ms; }
-nav.menu a:hover { color: var(--text); }
-
-.lingua { display: flex; gap: 2px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 2px; }
-.lingua button {
-  font: 500 var(--t-xs)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
-  background: none; border: 0; color: var(--text-3); cursor: pointer;
-  padding: 5px 9px; border-radius: var(--r-pill);
-}
-.lingua button[aria-pressed="true"] { background: var(--ink-2); color: var(--text); }
-
-/* --------------------------------------------------------------- bottoni */
-
-.btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 12px 20px; border-radius: var(--r-pill);
-  font: 600 var(--t-md)/1 var(--sans); text-decoration: none; cursor: pointer;
-  border: 1px solid var(--line-strong); color: var(--text); background: var(--ink-2);
-  transition: transform 140ms cubic-bezier(.25,1,.5,1), background 140ms, border-color 140ms;
-}
-.btn:hover { transform: translateY(-1px); border-color: var(--text-3); }
-.btn.primo {
-  background: linear-gradient(180deg, #f0a163, var(--amber));
-  border-color: transparent; color: #170d05; font-weight: 600;
-}
-.btn.primo:hover { filter: brightness(1.06); }
-.btn small { font: 400 12px/1 var(--mono); color: #3d2512; }
-
-/* --------------------------------------------------------------- apertura */
-
-.apertura { padding: var(--s10) 0 var(--s8); }
-.apertura .occhiello {
-  display: inline-flex; align-items: center; gap: 8px;
-  border: 1px solid var(--line); border-radius: var(--r-pill);
-  padding: 6px 14px 6px 8px; margin-bottom: var(--s6);
-  font: 400 12px/1.4 var(--sans); color: var(--text-2);
-}
-.occhiello .punto { width: 6px; height: 6px; border-radius: 50%; background: var(--nominal); }
-
-.apertura h1 { font-size: var(--t-hero); max-width: 17ch; }
-.apertura h1 em { font-style: normal; color: var(--amber); }
-.apertura .sotto {
-  font-size: var(--t-lead); color: var(--text-2);
-  max-width: 56ch; margin-top: var(--s5); line-height: 1.55;
-}
-/* Le tre frasi del verdetto (LOTTO-L4-SITO): una riga per progetto, Riprendi
-   riapre la conversazione, il resto ripiegato. Stanno nel hero ma non sono il
-   titolo: --t-lg è il gradino più grande della scala che non è --t-hero o
-   --t-lead, e qui basta e avanza. */
-.patto { list-style: none; margin-top: var(--s5); display: grid; gap: 6px; }
-.patto li {
-  font-size: var(--t-lg); color: var(--text-2);
-  padding-left: 20px; position: relative; max-width: 56ch;
-}
-.patto li::before {
-  content: ""; position: absolute; left: 0; top: 10px;
-  width: 8px; height: 1px; background: var(--amber-line);
-}
-
-.azioni { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s6); align-items: center; }
-.postilla { font-size: 13px; color: var(--text-3); margin-top: var(--s4); max-width: 62ch; }
-.postilla code { font-family: var(--mono); color: var(--text-2); }
-
-/* --------------------------------------------------------------- prove */
-
-.prove {
-  display: grid; grid-template-columns: repeat(4, 1fr);
-  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-  margin-top: var(--s9);
-}
-.prove div { padding: var(--s5) var(--s5) var(--s5) 0; }
-.prove div + div { border-left: 1px solid var(--line); padding-left: var(--s5); }
-.prove .n { font: 500 26px/1 var(--mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.prove .n.zero { color: var(--nominal); }
-.prove p { font-size: 13px; color: var(--text-3); margin-top: 6px; }
-
-/* --------------------------------------------------------------- schermate */
-
-.telaio {
-  border: 1px solid var(--line); border-radius: var(--r-panel);
-  background: var(--ink-1); overflow: hidden;
-  /* Un bordo netto oppure un rilievo morbido, non tutti e due. Il bordo qui
-     serve, perche' dentro ci sono scatti su fondo chiaro. Resta l'ombra corta,
-     che si legge come uno spessore e non come un alone. */
-  box-shadow: 0 2px 6px rgba(0,0,0,.4);
-}
-.telaio .cima {
-  display: flex; align-items: center; gap: 6px;
-  padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--ink-2);
-}
-.telaio .cima i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
-.telaio .cima span { margin-left: auto; font: 400 11px/1 var(--mono); color: var(--text-3); }
-.telaio img { display: block; width: 100%; height: auto; }
-
-.vetrina { margin-top: var(--s8); }
-
-/* --------------------------------------------------------------- sezioni */
-
-section { padding: var(--s9) 0; }
-section h2 { font-size: clamp(28px, 3.6vw, 40px); max-width: 20ch; }
-section .guida { color: var(--text-2); max-width: 54ch; margin-top: var(--s4); font-size: var(--t-lg); }
-
-.doppia { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s8); align-items: center; }
-.doppia.rovescia > *:first-child { order: 2; }
-
-.elenco { list-style: none; margin-top: var(--s5); }
-.elenco li {
-  padding: var(--s4) 0; border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: 22px 1fr; gap: var(--s3); align-items: start;
-}
-.elenco li:last-child { border-bottom: 1px solid var(--line); }
-.elenco b { font: 600 15px/1.4 var(--sans); display: block; }
-.elenco p { color: var(--text-2); font-size: 14.5px; margin-top: 4px; }
-.elenco .segno { font: 500 12px/1.7 var(--mono); color: var(--amber); }
-
-/* --------------------------------------------------------------- provenienza */
-
-.provenienza { width: 100%; border-collapse: collapse; margin-top: var(--s6); font-size: var(--t-md); }
-.provenienza th {
-  text-align: left; font: 500 var(--t-xs)/1 var(--mono); letter-spacing: .12em;
-  text-transform: uppercase; color: var(--text-3); padding-bottom: var(--s3);
-  border-bottom: 1px solid var(--line);
-}
-.provenienza td { padding: var(--s3) var(--s4) var(--s3) 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.provenienza td.percorso { font-family: var(--mono); font-size: var(--t-sm); color: var(--text-2); white-space: nowrap; }
-.provenienza td.verso { color: var(--text-3); max-width: 44ch; }
-.provenienza tr td:last-child { color: var(--text-2); }
-
-/* --------------------------------------------------------------- prezzo */
-
-.prezzi { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); margin-top: var(--s7); }
-.prezzo {
-  border: 1px solid var(--line); border-radius: var(--r-panel);
-  padding: var(--s6); background: var(--ink-1); display: flex; flex-direction: column;
-}
-.prezzo.scelto { border-color: var(--amber-line); background: linear-gradient(180deg, #28211f, var(--ink-1) 60%); }
-.prezzo h3 { font-size: var(--t-xl); }
-.prezzo .cifra { font: 500 40px/1 var(--mono); letter-spacing: -.03em; margin: var(--s4) 0 var(--s2); font-variant-numeric: tabular-nums; }
-.prezzo .cifra small { font-size: 15px; color: var(--text-3); letter-spacing: 0; }
-.prezzo .nota { color: var(--text-2); font-size: 14.5px; }
-.prezzo ul { list-style: none; margin: var(--s5) 0 var(--s6); }
-.prezzo li { padding: 7px 0 7px 22px; position: relative; color: var(--text-2); font-size: 14.5px; }
-.prezzo li::before { content: "—"; position: absolute; left: 0; color: var(--text-3); font-family: var(--mono); }
-.prezzo .btn { justify-content: center; margin-top: auto; }
-
-/* --------------------------------------------------------------- domande */
-
-.domande { margin-top: var(--s6); }
-.domanda { border-top: 1px solid var(--line); }
-.domanda:last-child { border-bottom: 1px solid var(--line); }
-.domanda summary {
-  cursor: pointer; list-style: none; padding: var(--s5) 0;
-  display: flex; gap: var(--s4); align-items: baseline;
-  font: 600 16.5px/1.4 var(--sans);
-}
-.domanda summary::-webkit-details-marker { display: none; }
-.domanda summary > span { flex: 1; }
-.domanda summary::after { content: "+"; color: var(--text-3); font-family: var(--mono); }
-.domanda[open] summary::after { content: "–"; }
-.domanda p { color: var(--text-2); padding-bottom: var(--s5); max-width: 56ch; font-size: 15px; }
-.domanda p + p { margin-top: var(--s3); }
-.domanda code { font-family: var(--mono); font-size: 13px; color: var(--text); background: var(--ink-2); padding: 1px 5px; border-radius: var(--r-tag); }
-
-/* --------------------------------------------------------------- chiusura */
-
-footer { border-top: 1px solid var(--line); padding: var(--s7) 0 var(--s8); margin-top: var(--s8); }
-footer .wrap { display: flex; flex-wrap: wrap; gap: var(--s5); align-items: baseline; }
-footer a { color: var(--text-2); text-decoration: none; font-size: var(--t-md); }
-footer a:hover { color: var(--text); }
-footer .firma { color: var(--text-3); font-size: 13px; margin-left: auto; }
-
-/* --------------------------------------------------------------- lingue */
-
-/* Si nasconde solo la lingua sbagliata. Nascondere tutto e poi riaccendere
- * costringeva a ridichiarare il display giusto per ogni elemento (griglia per
- * le righe dell'elenco, riga di tabella per la provenienza) e bastava una
- * regola più specifica scritta prima per far comparire tutte e due le lingue. */
-html[lang="en"] [data-lingua="it"],
-html[lang="it"] [data-lingua="en"] { display: none !important; }
-
-/* --------------------------------------------------------------- entrata */
-
-/* Il nascondino vale solo se c'e' qualcuno che possa riaccendere: la classe
-   `anima` la mette lo script prima di mettersi a osservare. Senza JS, o con un
-   motore che non scorre la pagina (un crawler, la stampa, uno scatto headless),
-   il contenuto resta visibile invece di sparire per sempre. */
-.anima [data-sale] { opacity: 0; transform: translateY(14px); }
-.anima .visto[data-sale] { opacity: 1; transform: none; transition: opacity 620ms cubic-bezier(.16,1,.3,1), transform 620ms cubic-bezier(.16,1,.3,1); }
-
-@media (prefers-reduced-motion: reduce) {
-  .anima [data-sale], .anima .visto[data-sale] { opacity: 1; transform: none; transition: none; }
-  html { scroll-behavior: auto; }
-}
-
-/* --------------------------------------------------------------- stretto */
-
-@media (max-width: 900px) {
-  .doppia { grid-template-columns: 1fr; gap: var(--s6); }
-  .doppia.rovescia > *:first-child { order: 0; }
-  .prove { grid-template-columns: 1fr 1fr; }
-  .prove div:nth-child(3), .prove div:nth-child(4) { border-top: 1px solid var(--line); }
-  .prove div:nth-child(3) { border-left: 0; padding-left: 0; }
-  .prezzi { grid-template-columns: 1fr; }
-  .apertura { padding-top: var(--s8); }
-  .apertura h1 { max-width: none; }
-  nav.menu a.solo-largo { display: none; }
-}
-
-/* Il telefono. La barra deve stare in una riga sola senza spingere fuori la
- * pagina: prima si stringono gli spazi, poi si toglie il nome accanto al
- * marchio, mai il selettore della lingua. */
-@media (max-width: 560px) {
-  header.barra .wrap { gap: var(--s3); }
-  nav.menu { gap: var(--s3); }
-  nav.menu a { font-size: 13px; }
-  .prove { grid-template-columns: 1fr 1fr; }
-  .prezzo { padding: var(--s5); }
-  section { padding: var(--s8) 0; }
-}
-
-@media (max-width: 380px) {
-  .marchio .nome { display: none; }
-}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

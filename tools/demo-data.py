@@ -36,7 +36,7 @@ if __name__ == "__main__":
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from plancia import richiamo, slot, store  # noqa: E402
+from plancia import pagina, richiamo, slot, store  # noqa: E402
 
 random.seed(11)
 ORA = datetime.now(timezone.utc)
@@ -725,6 +725,67 @@ def scrivi_turni(conn):
     print(f"turni indicizzati: {esito['turni']}")
 
 
+# La pagina del giorno: (tipo, progetto, campi). Chi chiede e' il titolo di una sessione
+# finta di SESSIONI, cosi' la carta dice in quale chat torna la risposta.
+PAGINA = [
+    ("una_cosa", "apiary", dict(
+        titolo="Send the Apiary 2.0 migration note",
+        perche="Two teams switch on Monday and the note is the only thing still missing. "
+               "The draft is ready, it needs twenty minutes of your eyes.")),
+    ("decisioni", "lumen", dict(
+        titolo="Lumen 0.5", domanda="Publish Lumen 0.5 today?",
+        perche="All 214 tests pass and the index builds six times faster. "
+               "The plugin API stays as it is until you decide on it.",
+        se_si="I tag the release and push it. The site updates by itself in a few minutes.",
+        frase="Yes, publish Lumen 0.5.", conferma=True,
+        chat="Incremental build for the search index")),
+    ("decisioni", "harbour", dict(
+        titolo="One config file", domanda="Move Harbour to the single config file?",
+        perche="One file instead of three. Nothing changes for whoever deploys.",
+        se_si="I convert the three environments and run the health checks.",
+        chat="Rollback needs to be one command")),
+    ("decisioni", "atlas", dict(
+        titolo="The third model", domanda="Drop the third model from Atlas?",
+        perche="It costs twice as much and it is never the best of the three.",
+        se_si="I rerun the comparison with two models and rewrite the table.",
+        chat="Three models on the same 2000 tickets")),
+    ("da_provare", "harbour", dict(
+        titolo="Harbour on your phone", url="https://example.com/harbour",
+        perche="The status page now fits a small screen. Try a rollback with one thumb.")),
+    ("da_provare", "site", dict(
+        titolo="The archive page", url="https://example.com/archive",
+        perche="Every post since the first one, searchable, no build step.")),
+    ("mosse", "apiary", dict(titolo="The budget ceiling stopped a runaway job for the first time", ora="07:40")),
+    ("consumi", None, dict(
+        titolo="Weekly plan", totale=100, spesi=38, limite=52, riserva=10, fine="Friday at 20:00",
+        parti=[{"nome": "Apiary", "spesi": 14, "tetto": 20}, {"nome": "Lumen", "spesi": 11, "tetto": 15},
+               {"nome": "Field notes", "spesi": 8, "tetto": 25}, {"nome": "Atlas", "spesi": 5, "tetto": 5}])),
+    ("idee", None, dict(titolo="A map of which release broke which project", verdetto="dopo",
+                        perche="Almanac already has the data. Worth an afternoon once Apiary ships.",
+                        pesi={"money": 1, "thesis": 2, "people": 1})),
+]
+
+
+def scrivi_pagina(conn, ids):
+    """Le voci di PAGINA e i token degli ultimi sette giorni."""
+    sessioni = {r["title"]: r["session_id"] for r in conn.execute(
+        "SELECT title, session_id FROM sessions")}
+    for i, (tipo, progetto, campi) in enumerate(PAGINA):
+        campi = dict(campi)
+        chat = campi.pop("chat", "")
+        pagina.scrivi(conn, tipo, project_id=ids.get(progetto), autore=chat, ordine=i,
+                      sessione=sessioni.get(chat, ""), agente="claude" if chat else "",
+                      scade="mai" if tipo != "consumi" else None, **campi)
+    for r in conn.execute("SELECT session_id, started_at, out_tokens FROM sessions "
+                          "WHERE started_at > ?", (quando(8),)).fetchall():
+        for g, quota in ((0, .6), (1, .4)):
+            giorno = (datetime.strptime(r["started_at"], "%Y-%m-%dT%H:%M:%SZ")
+                      + timedelta(days=g)).strftime("%Y-%m-%d")
+            if giorno <= ORA.strftime("%Y-%m-%d"):
+                conn.execute("INSERT OR IGNORE INTO consumo(giorno, session_id, token_out) "
+                             "VALUES(?,?,?)", (giorno, r["session_id"], int(r["out_tokens"] * quota)))
+
+
 def cartella_demo(cwd):
     """Una cartella VERA, sotto `PLANCIA_HOME/lavoro`, al posto di `~/dev/<nome>`:
     una sessione chiusa la cui cartella non esiste piu' e' "persa" (la
@@ -791,7 +852,8 @@ def main():
     store.init_db(conn)
     store.migrate(conn)
     for tabella in ("events", "sessions", "commits", "tasks", "posts", "knowledge",
-                    "repos", "project_links", "projects", "capabilities", "agenda", "runs"):
+                    "repos", "project_links", "projects", "capabilities", "agenda", "runs",
+                    "voci", "pagine", "consumo", "spese"):
         conn.execute(f"DELETE FROM {tabella}")
 
     ids = {}
@@ -1003,6 +1065,7 @@ def main():
     store.set_meta(conn, "onboarding_fatto", "1")
     store.set_meta(conn, "last_sync_end", store.now())
     store.rebuild_search(conn)
+    scrivi_pagina(conn, ids)
     conn.commit()
     scrivi_turni(conn)
 

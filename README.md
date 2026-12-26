@@ -229,7 +229,7 @@ connected.
 
 The same data in a browser, on any system with Python: `python3 bin/plancia serve --open`
 (`python bin/plancia serve --open` on Windows). It follows the Mac app: system fonts, six
-sections in a sidebar, Today as one reading column, Tasks as a table with a detail panel,
+sections in a sidebar, Today as [the page of the day](#the-page-of-the-day), Tasks as a table with a detail panel,
 Memory with a physics graph on canvas, search in the top field. It installs as a web app
 from the browser menu. This is what Windows and Linux use, and a Mac that cannot run the
 2.0 app.
@@ -323,6 +323,59 @@ A tilde at the end of a row, and the "inferred from paths" note in the
 dashboard, mark the sessions attributed this way. Plancia's own internal calls
 and throwaway sessions stay out of the way: `--tutte` shows them.
 
+## The page of the day
+
+Today is a page made of blocks: the one thing that matters, the questions waiting for
+you, things to try, deadlines, what moved, usage, ideas. There is one for the day, one
+for the week and one for each project, and "Edit the page" chooses the blocks and their
+order. On a phone they stack in the order you gave them.
+
+Most blocks fill themselves from your own files and cost nothing. Agents write the rest,
+from Claude Code or Codex, with the `plancia` tool (`azione=pagina`) or from a shell:
+
+```bash
+plancia pagina                       # read it in the terminal
+plancia pagina scrivi --tipo decisioni titolo="Lumen 0.5" domanda="Publish today?" \
+  perche="All tests pass." se-si="I tag the release and push it."
+plancia pagina rispondi 12 si        # or no, or cambia "only the patch"
+plancia pagina esporta > page.json   # the blocks and what was written, as JSON
+plancia pagina nascondi "surprise"   # a word that must never show up on any page
+```
+
+| block | who fills it | what it holds |
+|---|---|---|
+| `una_cosa` | written, or the nearest important deadline | the one thing, and why |
+| `decisioni` | agents | a question, the reason, what happens on a yes |
+| `da_provare` | agents | something ready to look at, with a link or a picture |
+| `scadenze` | your tasks with a date | the next two weeks, late ones first |
+| `mosse` | commits, sessions, closed tasks | the last 24 hours |
+| `consumi` | transcripts | tokens written per day and per chat |
+| `idee`, `testo` | you or an agent | notes, with weights if you like |
+| `prossimi`, `proposte` | your projects | next steps and suggestions |
+
+An entry knows who wrote it, when, and when it expires: something for today is gone
+tomorrow. The exported file (`"schema": "plancia.pagina/1"`) carries the blocks and the
+written entries, without sessions, folders or pictures.
+
+**Answers.** A tap waits six seconds, so you can undo it, then goes back to the session
+that asked. No model is involved. With [ormeggio](https://github.com/nerln/ormeggio)
+installed it arrives between two tool calls and wakes an idle chat; otherwise Plancia's
+own hooks hand it over at the next message in that chat, or when you reopen it. Codex
+reads its answers with `op=risposte`. For anything that publishes, spends, deletes or
+writes to someone, the message tells the agent to ask you again in the chat.
+
+## Summaries, and what they cost
+
+Three sentences can be written by a model: the one thing, why, and the summary of the
+day. They use credits, so they are off until you turn them on, in Settings or with
+`plancia riepiloghi acceso`. You choose the model (Haiku, Sonnet, Opus) and when: only
+when you ask, once a day, or when your data changes, at most every half hour. An agent
+writing on the page never starts one. Settings shows the tokens and the list price of
+the last one and of the week, as the `claude` command reported them.
+
+While they are off nothing calls a model for a summary: not the page, not the spoken
+recap, not the morning schedule. `tools/prove/riepiloghi.py` proves it by counting calls.
+
 ## The daily recap
 
 Plancia collects the day from real data, sessions and commits and tasks opened
@@ -331,9 +384,9 @@ written to be heard: short sentences, no lists, no markdown, no file paths read
 out loud.
 
 Two engines for the text. The template one is deterministic, costs nothing and
-always works. The other passes the same data to Claude Code in headless mode
-(`claude -p`) and gets a better told version in about eight seconds. If Claude
-does not answer in time, the template takes over and you never notice.
+always works: it is the one you get while summaries are off. With summaries on, the
+same data goes to Claude Code in headless mode (`claude -p`) for a better told version;
+if Claude does not answer, the template takes over.
 
 Two kinds of voice. A local neural one when it answers: Kokoro (not installed by
 default, see Jarvis below), then Pocket, then
@@ -366,9 +419,9 @@ second one", and it runs.
 
 ## Next up
 
-One row per active project, on Today, next to the recap: its first open task,
+One row per active project, a block of Today: its first open task,
 or its declared next step when nothing is open, grouped by area, sorted by
-deadline and then by last activity. Up to seven rows show per group; the rest
+deadline and then by last activity. Five rows show; the rest
 sit behind an "N more". It needs the area map from `plancia riordina` to
 group by anything but a flat list.
 

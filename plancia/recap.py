@@ -429,8 +429,7 @@ def impronta(conn, giorno: str) -> str:
 
 
 def solo_cache(conn, lang=None) -> dict:
-    """Il riepilogo già pronto, o niente. Non genera: serve a dipingere subito
-    la pagina senza aspettare un modello."""
+    """Il riepilogo da mostrare subito, senza aspettare (né far partire) un modello."""
     lang = lang_or_default(lang)
     giorno = _bounds()[2]
     firma = impronta(conn, giorno)
@@ -446,12 +445,16 @@ def solo_cache(conn, lang=None) -> dict:
         from . import riepiloghi
         if not riepiloghi.impostazioni()["acceso"]:
             testo, fresco = None, False
-    # Anche quando la giornata è cambiata si restituisce l'ultimo testo: meglio
-    # un riepilogo di venti minuti fa, subito, che un riquadro vuoto per dieci
-    # secondi. Chi chiama lo aggiorna in sottofondo.
-    return {"giorno": giorno, "lingua": lang, "testo": testo if testo else None,
+    # Un testo del modello di stamattina vale ancora: meglio quello, subito, che uno
+    # peggiore. Senza, il testo dai dati si ricava qui: non costa niente e ci mette un
+    # istante, e chi apre la pagina non trova mai il posto vuoto.
+    if not (testo and (fresco or store.get_meta(conn, "recap_fonte") == "claude")):
+        d = build(conn, lang=lang, engine="template")
+        return {"giorno": giorno, "lingua": lang, "testo": d["testo"], "fonte": d["fonte"],
+                "fresco": True, "da_cache": False}
+    return {"giorno": giorno, "lingua": lang, "testo": testo,
             "fonte": store.get_meta(conn, "recap_fonte", "cache"),
-            "fresco": bool(fresco and testo), "da_cache": True}
+            "fresco": bool(fresco), "da_cache": True}
 
 
 def prepara(lang=None) -> bool:

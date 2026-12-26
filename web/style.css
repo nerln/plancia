@@ -299,25 +299,28 @@ a.ghost, a.btn { text-decoration: none; }
 .bolla.sua { align-self: flex-start; background: var(--bg-2); }
 
 /* ------------------------------------------------------------ la pagina (pagina.js) */
-.pagina { max-width: 1180px; margin: 0 auto; padding: 26px 24px 64px; font-size: 1.0714rem; container-type: inline-size; }
-.pagina .riga .t, .pagina .riga .title { font-size: 1.0714rem; }
-.pagina .s { font-size: .9286rem; color: var(--text-2); line-height: 1.4; }
+/* La stessa scala di sei gradini, uno piu' grande: questa pagina si legge, non si scorre. */
+.pagina { --t-xs: .857rem; --t-sm: .9286rem; --t-md: 1.0714rem; --t-lg: 1.25rem; --t-xl: 1.643rem;
+  --t-display: clamp(1.643rem, 3.2cqi, 2.357rem);
+  max-width: 1180px; margin: 0 auto; padding: 26px 24px 64px; font-size: var(--t-md);
+  container-type: inline-size; }
+.pagina .s { font-size: var(--t-sm); color: var(--text-2); line-height: 1.4; }
 .p-barra-vista { border-bottom: 0; padding-bottom: 0; }
 
 .p-una { background: var(--bg-2); border-radius: var(--r-group); padding: 24px 28px 22px; }
-.p-una h2 { font-size: 1.0714rem; font-weight: 600; color: var(--accent); }
-.p-una-cosa { font-size: clamp(1.643rem, 3.2cqi, 2.357rem); font-weight: 700; line-height: 1.17; letter-spacing: -.012em;
+.p-una h2 { font-size: var(--t-md); font-weight: 600; color: var(--accent); }
+.p-una-cosa { font-size: var(--t-display); font-weight: 700; line-height: 1.17; letter-spacing: -.012em;
   margin-top: 6px; text-wrap: pretty; }
-.p-perche { font-size: 1.143rem; line-height: 1.5; color: var(--text-2); margin-top: 10px; }
-.p-riassunto { font-size: 1.143rem; line-height: 1.55; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.p-nota { font-size: .9286rem; color: var(--text-3); margin-top: 6px; }
+.p-perche { font-size: var(--t-lg); line-height: 1.5; color: var(--text-2); margin-top: 10px; }
+.p-riassunto { font-size: var(--t-lg); line-height: 1.55; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.p-nota { font-size: var(--t-sm); color: var(--text-3); margin-top: 6px; }
 .p-azioni { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .pagina .btn, .pagina .ghost, .pagina .primary { min-height: 36px; padding-inline: 16px; }
 
 .p-griglia { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 28px; }
 .p-col { display: contents; }
 .p-testa { display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 0 4px 6px; }
-.p-testa h2 { font-size: 1.286rem; font-weight: 700; line-height: 1.25; flex: 1; }
+.p-testa h2 { font-size: var(--t-lg); font-weight: 700; line-height: 1.25; flex: 1; }
 .p-passi { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
 .p-passi button:disabled { opacity: .35; cursor: default; }
 .p-vuoto { padding: 16px; color: var(--text-2); }
@@ -329,15 +332,15 @@ a.ghost, a.btn { text-decoration: none; }
 .p-foto { display: block; background: var(--fill); }
 .p-foto img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; object-position: top; }
 .p-carta-testo { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 10px; }
-.p-carta h3 { font-size: 1.643rem; font-weight: 700; line-height: 1.2; letter-spacing: -.008em; text-wrap: pretty; }
+.p-carta h3 { font-size: var(--t-xl); font-weight: 700; line-height: 1.2; letter-spacing: -.008em; text-wrap: pretty; }
 .p-carta p { line-height: 1.5; }
-.p-carta .p-dove { color: var(--text-2); font-size: .9286rem; }
+.p-carta .p-dove { color: var(--text-2); font-size: var(--t-sm); }
 .p-tasti { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 .p-tasti.due { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pagina .p-tasti button { min-height: 46px; font-size: 1.143rem; font-weight: 600; border-radius: 10px; }
+.pagina .p-tasti button { min-height: 46px; font-size: var(--t-md); font-weight: 600; border-radius: 10px; }
 .p-cambia { margin-top: 4px; }
 .p-cambia label { font-weight: 600; }
-.p-cambia textarea { margin-top: 6px; font-size: 1.143rem; }
+.p-cambia textarea { margin-top: 6px; font-size: var(--t-md); }
 .p-esiti { margin-top: 12px; }
 .p-esiti .side { flex-wrap: wrap; justify-content: flex-end; }
 .pagina > .p-griglia:first-child { margin-top: 0; }
@@ -345,12 +348,12 @@ a.ghost, a.btn { text-decoration: none; }
 .p-mini img { display: block; width: 84px; height: 60px; object-fit: cover; border-radius: 6px; }
 .p-prosa { white-space: pre-line; line-height: 1.5; }
 .p-prova .cerchio { width: 24px; height: 24px; }
-.p-data { flex: none; width: 40px; text-align: center; color: var(--text-2); font-size: .857rem; line-height: 1.2; }
-.p-data b { display: block; font-size: 1.286rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.p-data { flex: none; width: 40px; text-align: center; color: var(--text-2); font-size: var(--t-xs); line-height: 1.2; }
+.p-data b { display: block; font-size: var(--t-lg); color: var(--text); font-variant-numeric: tabular-nums; }
 .p-scad.ritardo .p-data, .p-scad.ritardo .p-data b { color: var(--danger); }
 .p-scad .t, .p-mossa .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .p-mossa { align-items: baseline; }
-.p-mossa time { flex: none; width: 46px; color: var(--text-2); font-size: .9286rem; }
+.p-mossa time { flex: none; width: 46px; color: var(--text-2); font-size: var(--t-sm); }
 
 .p-cons { padding: 16px; }
 .p-cons + .p-cons { border-top: 1px solid var(--line); }
@@ -358,8 +361,8 @@ a.ghost, a.btn { text-decoration: none; }
 .p-giorni { display: flex; align-items: flex-end; gap: 6px; height: 84px; margin: 14px 0 12px; }
 .p-giorni span { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; text-align: center; }
 .p-giorni i { display: block; background: var(--accent); border-radius: 3px 3px 0 0; }
-.p-giorni em { font-style: normal; font-size: .857rem; color: var(--text-2); }
-.p-quota { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 0; font-size: .9286rem; }
+.p-giorni em { font-style: normal; font-size: var(--t-xs); color: var(--text-2); }
+.p-quota { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 0; font-size: var(--t-sm); }
 .p-quota em { font-style: normal; color: var(--text-2); min-width: 4.4em; text-align: right; }
 .p-barra { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
 .p-barra i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
@@ -368,8 +371,8 @@ a.ghost, a.btn { text-decoration: none; }
 .p-credito .speso { background: var(--accent); border-radius: 5px 0 0 5px; }
 .p-credito .riserva { background: var(--line-strong); border-radius: 0 5px 5px 0; }
 .p-credito .limite { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--danger); }
-.p-legenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 4px; font-size: .9286rem; color: var(--text-2); }
-.p-legenda b { color: var(--text); font-size: 1.0714rem; }
+.p-legenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 4px; font-size: var(--t-sm); color: var(--text-2); }
+.p-legenda b { color: var(--text); font-size: var(--t-md); }
 .p-legenda span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--fill);
   box-shadow: inset 0 0 0 1px var(--line-strong); }
 .p-legenda .speso::before { background: var(--accent); box-shadow: none; }
@@ -381,7 +384,7 @@ a.ghost, a.btn { text-decoration: none; }
 .p-aggiungi { display: flex; gap: 8px; padding: 12px; }
 .p-aggiungi input, .pagina .chiedi-form input { flex: 1; min-height: 38px; }
 .p-idea .p-quota { grid-template-columns: 7em minmax(0, 1fr); max-width: 320px; }
-.p-piede { margin-top: 26px; padding: 0 4px; color: var(--text-3); font-size: .9286rem; }
+.p-piede { margin-top: 26px; padding: 0 4px; color: var(--text-3); font-size: var(--t-sm); }
 #ed-blocchi { margin-top: 16px; }
 #ed-blocchi label { cursor: pointer; }
 #ed-blocchi input { margin-right: 8px; vertical-align: -1px; }
@@ -653,9 +656,7 @@ table.tabella { width: 100%; border-collapse: collapse; font-size: var(--t-md); 
   .tabella .c-nascondi { display: none; }
   .duel, .guida .cifre { grid-template-columns: 1fr; }
   .lettura { padding: 18px 14px 48px; }
-  .pagina { padding: 14px 14px 40px; font-size: 1.143rem; }
-  .pagina .riga .t, .pagina .riga .title { font-size: 1.143rem; }
-  .pagina .s, .p-carta .p-dove, .p-nota, .p-piede { font-size: 1rem; }
+  .pagina { --t-sm: 1rem; --t-md: 1.143rem; --t-lg: 1.286rem; padding: 14px 14px 40px; }
   .p-una { padding: 18px 18px 18px; }
   .p-carta-testo { padding: 16px 18px 18px; }
   .pagina .btn, .pagina .ghost, .pagina .primary { min-height: 44px; }
@@ -663,8 +664,7 @@ table.tabella { width: 100%; border-collapse: collapse; font-size: var(--t-md); 
   .p-esiti .riga { flex-wrap: wrap; }
   .p-esiti .riga .txt { flex-basis: 100%; }
   .p-esiti .side { justify-content: flex-start; }
-  .pagina input[type=text], .pagina textarea { font-size: 16px; }
-  .pagina .mini { min-height: 34px; padding-inline: 12px; font-size: 1rem; }
+  .pagina .mini { min-height: 34px; padding-inline: 12px; }
 }
 @media (max-width: 500px) {
   .topbar-actions { flex-wrap: wrap; }

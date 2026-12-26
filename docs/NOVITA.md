@@ -3,6 +3,23 @@
 Onboarding scritto, da leggere una volta. Le stesse cose l'app te le fa provare
 al primo avvio, e restano sotto "Guida".
 
+## 2.1.0: la pagina del giorno, e i riepiloghi che costano solo se vuoi
+
+**Oggi è una pagina.** La cosa che conta, le domande dei tuoi agenti una alla volta, che cosa
+provare, le scadenze, che cosa si è mosso, i consumi, le idee. Rispondi con un tocco e la
+risposta torna alla chat che ha chiesto. Ce n'è una anche per la settimana e per ogni
+progetto, e i blocchi li scegli tu.
+
+**I riepiloghi hanno un interruttore.** Tutto quello che viene dai tuoi dati non costa niente e
+c'è sempre. Le frasi scritte da un modello sono spente finché non le accendi, e vedi quanto è
+costata ognuna.
+
+**Riprendi scrive nella chat aperta.** Un task di una sessione Claude ancora aperta le arriva
+come messaggio, invece di chiederti di incollarlo.
+
+**Più leggera.** La panoramica non rilegge più tutto l'indice delle conversazioni: con un
+archivio grande erano decine di secondi a ogni aggiornamento.
+
 ## 2.0.0: l'app per Mac, nativa; la ricerca, veloce
 
 **App nativa (macOS 26 o più recente).** Non è più una finestra attorno alla

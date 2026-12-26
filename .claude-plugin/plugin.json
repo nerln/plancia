@@ -1,6 +1,6 @@
 {
   "name": "plancia",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Connect Claude Code to Plancia, the local board for your work with AI: projects, tasks, social drafts, past sessions and memory. Registers the MCP server behind a sentinel that restarts it if it falls over, prints the briefing when a session starts, and adds /plancia:briefing and /plancia:doctor.",
   "author": {
     "name": "Eugenio Nerelli",

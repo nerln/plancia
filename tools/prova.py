@@ -728,7 +728,8 @@ def base():
     # dall'API il collaudo qui sopra non se ne accorge, perche' controlla la
     # lista che ho scritto io. Questo confronta le due liste (nessuna richiesta:
     # e' solo lettura dei sorgenti, quindi non dipende dalla rete).
-    js = (RADICE / "web" / "app.js").read_text(encoding="utf-8")
+    js = "".join((RADICE / "web" / f).read_text(encoding="utf-8")
+                 for f in ("app.js", "pagina.js"))
     api_py = (RADICE / "plancia" / "api.py").read_text(encoding="utf-8")
     # Le rotte con un id il front le costruisce concatenando: `/api/tasks/`
     # piu' il numero. Della stringa nel JS resta la barra finale, che qui si
@@ -761,8 +762,10 @@ def base():
 
     # ------------------------------------------------------------------ front
     app_js = (RADICE / "web" / "app.js").read_text(encoding="utf-8")
-    prova("app.js non legge il riepilogo prima di averlo",
-          app_js.index("const d = r.data;") > app_js.index("solo_cache=1"))
+    pagina_js = (RADICE / "web" / "pagina.js").read_text(encoding="utf-8")
+    prova("aprire la pagina non chiede un riepilogo: lo fa solo il pulsante Leggi",
+          "/api/recap" not in app_js and pagina_js.count("/api/recap") == 1
+          and "/api/recap" in pagina_js[pagina_js.index("async leggi("):pagina_js.index("'scrivi-adesso'(el)")])
     # L'altra meta' del contratto qui sopra: chi chiama /api/search deve aprire
     # l'oggetto. Dalla seconda passata di Plancia 2.0 il punto di chiamata e' uno
     # solo, il campo di ricerca in alto (cercaOra): la vista Cerca e la palette
@@ -778,12 +781,12 @@ def base():
     # pre-push la bloccherebbe: misurato, `env PATH=/usr/bin:/bin:/usr/sbin:/sbin
     # python3 tools/prova.py` dava "eseguite 188" contro un README a 189.
     if shutil.which("node"):
-        esito = subprocess.run(["node", "--check", str(RADICE / "web" / "app.js")],
-                               capture_output=True)
-        prova("app.js si compila", esito.returncode == 0,
-              esito.stderr.decode()[:200])
+        errori = [subprocess.run(["node", "--check", str(RADICE / "web" / f)],
+                                 capture_output=True).stderr.decode()[:200]
+                  for f in ("app.js", "pagina.js", "gallery.js")]
+        prova("app.js e pagina.js si compilano", not any(errori), str(errori))
     else:
-        prova("app.js si compila (node assente: non verificato)", True,
+        prova("app.js e pagina.js si compilano (node assente: non verificato)", True,
               "installa node per verificare davvero")
 
     # -------------------------------------------------------- installazione

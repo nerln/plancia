@@ -405,7 +405,9 @@ def _figlio_voce(piatt: str) -> None:
 
     # mai un claude vero, mai un Voicebox vero
     recap.claude_bin = lambda: ""
-    recap.claude_text = lambda *a, **k: "Questo e' il testo del riepilogo di prova."
+    recap.claude_text = lambda *a, **k: "Una risposta di prova."
+    # a riepiloghi spenti (di serie) il testo e' quello ricavato dai dati
+    recap.render_template = lambda *a, **k: "Questo e' il testo del riepilogo di prova."
     agente.chiedi = lambda *a, **k: "Risposta di Jarvis di prova."
     voice.voicebox_vivo = lambda *a, **k: False
     voice.pocket_vivo = lambda *a, **k: False

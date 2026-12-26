@@ -229,7 +229,7 @@ dice cosa è collegato.
 
 Gli stessi dati in un browser, su qualsiasi sistema con Python: `python3 bin/plancia serve --open`
 (`python bin/plancia serve --open` su Windows). Segue l'app per Mac: font di sistema, sei
-sezioni in una barra laterale, Oggi come una colonna di lettura, Task come una tabella
+sezioni in una barra laterale, Oggi come [pagina del giorno](#la-pagina-del-giorno), Task come una tabella
 con un pannello di dettaglio, Memoria con un grafo a fisica su canvas, la ricerca nel campo
 in alto. Si installa come app web dal menu del browser. È quello che usano Windows e Linux,
 e un Mac che non può far girare l'app 2.0.
@@ -432,6 +432,60 @@ La tilde in fondo a una riga, e la scritta «dedotta dai percorsi» nella
 dashboard, segnano le sessioni attribuite così. Le chiamate interne di Plancia e
 le sessioni temporanee restano da parte: `--tutte` le mostra.
 
+## La pagina del giorno
+
+Oggi è una pagina fatta di blocchi: la cosa che conta, le domande che ti aspettano, le
+cose da provare, le scadenze, che cosa si è mosso, i consumi, le idee. Ce n'è una per il
+giorno, una per la settimana e una per ogni progetto, e «Modifica la pagina» sceglie i
+blocchi e il loro ordine. Al telefono si impilano nell'ordine che hai dato.
+
+Quasi tutti i blocchi si riempiono da soli dai tuoi file e non costano niente. Il resto lo
+scrivono gli agenti, da Claude Code o da Codex, con il tool `plancia` (`azione=pagina`) o
+dalla shell:
+
+```bash
+plancia pagina                       # leggerla nel terminale
+plancia pagina scrivi --tipo decisioni titolo="Lumen 0.5" domanda="Pubblico oggi?" \
+  perche="Le prove passano." se-si="Metto il tag e la pubblico."
+plancia pagina rispondi 12 si        # oppure no, oppure cambia "solo la correzione"
+plancia pagina esporta > pagina.json # i blocchi e quello che è stato scritto, in JSON
+plancia pagina nascondi "sorpresa"   # una parola che non deve comparire in nessuna pagina
+```
+
+| blocco | chi lo riempie | che cosa contiene |
+|---|---|---|
+| `una_cosa` | scritta, o la scadenza importante più vicina | la cosa sola, e perché |
+| `decisioni` | gli agenti | una domanda, il motivo, che cosa succede con un sì |
+| `da_provare` | gli agenti | una cosa pronta da guardare, con un collegamento o un'immagine |
+| `scadenze` | i tuoi task con una data | le prossime due settimane, prima quelle in ritardo |
+| `mosse` | commit, sessioni, task chiusi | le ultime 24 ore |
+| `consumi` | le trascrizioni | i token scritti, per giorno e per chat |
+| `idee`, `testo` | tu o un agente | appunti, con i pesi se ti servono |
+| `prossimi`, `proposte` | i tuoi progetti | prossimi passi e suggerimenti |
+
+Una voce sa chi l'ha scritta, quando, e quando scade: una cosa per oggi domani non c'è più.
+Il file esportato (`"schema": "plancia.pagina/1"`) porta i blocchi e le voci scritte, senza
+sessioni, cartelle o immagini.
+
+**Le risposte.** Un tocco aspetta sei secondi, così puoi annullarlo, poi torna alla sessione
+che ha chiesto. Nessun modello di mezzo. Con [ormeggio](https://github.com/nerln/ormeggio)
+installato arriva fra una chiamata e l'altra e sveglia una chat ferma; senza, la consegnano
+gli hook di Plancia al prossimo messaggio in quella chat, o quando la riapri. Codex legge le
+sue con `op=risposte`. Per tutto quello che pubblica, spende, cancella o scrive a qualcuno il
+messaggio dice all'agente di richiedertelo in chat.
+
+## I riepiloghi, e quanto costano
+
+Tre frasi le può scrivere un modello: la cosa di oggi, il perché e il riassunto. Usano
+crediti, quindi restano spente finché non le accendi, nelle Impostazioni o con
+`plancia riepiloghi acceso`. Scegli il modello (Haiku, Sonnet, Opus) e quando: solo quando lo
+chiedi, una volta al giorno, o quando cambiano i dati, al massimo ogni mezz'ora. Un agente che
+scrive nella pagina non ne fa mai partire uno. Le Impostazioni mostrano i token e il prezzo a
+listino dell'ultimo e della settimana, come li dice il comando `claude`.
+
+Finché sono spenti niente chiama un modello per un riepilogo: né la pagina, né quello a voce,
+né quello della mattina. `tools/prove/riepiloghi.py` lo dimostra contando le chiamate.
+
 ## Il riepilogo giornaliero
 
 Plancia mette insieme la giornata dai dati veri (sessioni, commit, task aperti e
@@ -440,10 +494,9 @@ ascoltato: frasi corte, niente elenchi, niente markdown, niente percorsi di file
 letti a voce.
 
 Due motori per il testo. Quello a modelli è deterministico, non costa niente e
-funziona sempre. L'altro passa gli stessi dati a Claude Code in modalità non
-interattiva (`claude -p`) e restituisce una versione raccontata meglio in otto
-secondi circa. Se Claude non risponde in tempo si usa il primo e non te ne
-accorgi.
+funziona sempre: è quello che senti a riepiloghi spenti. Con i riepiloghi accesi gli
+stessi dati vanno a Claude Code in modalità non interattiva (`claude -p`), che li
+racconta meglio; se Claude non risponde si usa il primo.
 
 Due tipi di voce. Una neurale locale quando risponde: Kokoro (non installata di
 serie, vedi Jarvis più sotto), poi Pocket, poi
@@ -476,10 +529,10 @@ consiglio inventato. Dici "fallo", o "la seconda", e parte.
 
 ## Prossimi
 
-Una riga per progetto attivo, dentro Oggi, accanto al riepilogo: il primo
+Una riga per progetto attivo, un blocco di Oggi: il primo
 task aperto, o il suo prossimo passo dichiarato se non ce n'è nessuno,
 raggruppate per area, ordinate per scadenza e poi per ultima attività. Ne
-compaiono al massimo sette per gruppo; il resto sta dietro un "altri N".
+compaiono cinque; il resto sta dietro un "altri N".
 Per raggrupparsi per area invece che restare una lista piatta serve la mappa
 di `plancia riordina`.
 
