@@ -301,7 +301,7 @@ a.ghost, a.btn { text-decoration: none; }
 /* ------------------------------------------------------------ la pagina (pagina.js) */
 /* La stessa scala di sei gradini, uno piu' grande: questa pagina si legge, non si scorre. */
 .pagina { --t-xs: .857rem; --t-sm: .9286rem; --t-md: 1.0714rem; --t-lg: 1.25rem; --t-xl: 1.643rem;
-  --t-display: clamp(1.643rem, calc(3.2cqi * var(--scala, 1)), 2.357rem);
+  --t-display: clamp(1.643rem, calc(3.2cqi * var(--scala)), 2.357rem);
   max-width: 1180px; margin: 0 auto; padding: 26px 24px 64px; font-size: var(--t-md);
   container-type: inline-size; }
 .pagina .s { font-size: var(--t-sm); color: var(--text-2); line-height: 1.4; }
