@@ -15,7 +15,7 @@ set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 echo "· collaudo prima di spedire"
-if ! python3 tools/prova.py > /tmp/plancia-pre-push.txt 2>&1; then
+if ! python3 tools/prova.py --corsie 4 > /tmp/plancia-pre-push.txt 2>&1; then
   echo
   tail -20 /tmp/plancia-pre-push.txt
   echo

@@ -1596,7 +1596,14 @@ def build_parser():
 def main(argv=None):
     from . import piattaforma
     piattaforma.uscita_utf8()
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args, resto = parser.parse_known_args(argv)
+    # `plancia pagina scrivi --tipo X titolo=...`: fino a Python 3.11 argparse non rimette
+    # insieme le parole prima e dopo un'opzione, e quelle dopo le lascia qui
+    if resto and getattr(args, "func", None) is cmd_pagina and not any(x.startswith("-") for x in resto):
+        args.cosa = list(args.cosa or []) + resto
+    elif resto:
+        parser.error("unrecognized arguments: " + " ".join(resto))
     config.ensure_dirs()
     try:
         return args.func(args) or 0
