@@ -27,3 +27,30 @@ the chat that asked.
   tens of seconds at every refresh.
 - The hooks stay silent on turns no person wrote, and stay under a size limit
   (`plancia misura-hook` shows it).
+
+## Known limits
+
+- The switch and the page were tested with a stand-in for the `claude` command. The cost line
+  shows what the real command reports, and has not been seen yet on a paid summary.
+- The disk image is not signed by Apple: macOS asks you to allow the app once, in System
+  Settings, Privacy & Security.
+- On a phone the page is laid out for small screens, but Plancia still answers only on the
+  computer it runs on.
+
+## Installing
+
+New: `claude plugin marketplace add nerln/plancia && claude plugin install plancia@plancia`, or
+
+```bash
+git clone https://github.com/nerln/plancia.git ~/dev/plancia
+cd ~/dev/plancia
+./bin/plancia install
+./bin/plancia init
+./mac/build.sh --install
+```
+
+Upgrading: pull, run `./bin/plancia install` again, then `./mac/build.sh --install`. The archive
+gets its new tables by itself the first time it opens. Python 3.9 or later; the Mac app needs
+macOS 26. On Windows and Linux use `python bin/plancia serve --open`.
+
+GPL-3.0-or-later. No licence keys and no activation.

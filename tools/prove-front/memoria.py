@@ -546,6 +546,18 @@ def _dinamica_vera(radice, chrome):
         # Il server si spegne (kill vero: SIGTERM sul processo di prova, mai
         # un claude/codex reale, che con gli eseguibili finti sul PATH non
         # potrebbe partire comunque - vedi il controllo finale più sotto).
+        # Prima si aspetta che il service worker abbia finito di installarsi: senza, l'F5
+        # in fondo a questa prova passava solo quando la pagina era lenta a sufficienza.
+        worker, inizio = None, time.time()
+        while worker != "activated" and time.time() - inizio < 40:
+            try:
+                worker = _valuta(sock, 5, "navigator.serviceWorker.getRegistration().then("
+                                 "(r) => (r && r.active ? r.active.state : null))", await_promise=True)
+            except (ConnectionError, TimeoutError):
+                worker = None
+            if worker != "activated":
+                time.sleep(0.3)
+        attesa_worker = f"worker {worker} dopo {time.time() - inizio:.1f} s"
         server.terminate()
         try:
             server.wait(timeout=8)
@@ -645,7 +657,8 @@ def _dinamica_vera(radice, chrome):
             time.sleep(0.3)
         risultati["dinamica: un F5 vero col server spento mostra #view (era il limite noto: "
                   "la shell ora la tiene il service worker di U1-APPWEB, web/sw.js)"] = (
-            marcatore_sparito and vista_dopo_reload == "presente", repr(vista_dopo_reload))
+            marcatore_sparito and vista_dopo_reload == "presente",
+            f"{vista_dopo_reload!r}, {attesa_worker}")
     finally:
         if sock:
             try:
