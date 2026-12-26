@@ -73,6 +73,7 @@ details p { padding-bottom: 20px; max-width: 46em; }
 footer { margin-top: clamp(64px, 9vw, 120px); border-top: 1px solid var(--line); }
 footer span { margin-left: auto; color: var(--text-2); }
 footer a span { margin: 0; color: inherit; }
+footer span a { color: inherit; }
 
 @media (max-width: 760px) {
   nav { margin-left: 0; width: 100%; }

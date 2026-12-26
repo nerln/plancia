@@ -9,6 +9,7 @@ già controllati da `tools/prova.py` stesso (vedi il blocco "stile" e
 "readme"): non li si ripete qui.
 """
 
+import json
 import re
 from pathlib import Path
 
@@ -73,8 +74,20 @@ def esegui(prova):
     prova("il sito non cita piu' le immagini della 1.x (today, board, projects, recap, cerca)",
           not re.search(r"img/(today|board|projects|recap|cerca)\.png", testo))
     prova("l'immagine social (og:image) e' una di quelle che il sito ha davvero",
-          'og:image" content="https://nerln.github.io/plancia/img/page.png"' in testo
-          and (RADICE / "site" / "img" / "page.png").exists())
+          'og:image" content="https://nerln.github.io/plancia/img/preview.png"' in testo
+          and (RADICE / "site" / "img" / "preview.png").exists())
+    dati = re.search(r'<script type="application/ld\+json">(.*?)</script>', testo, re.S)
+    dati = json.loads(dati.group(1)) if dati else {}
+    descrizione = re.search(r'<meta name="description" content="([^"]*)"', testo).group(1)
+    ufficiale = "https://nerln.github.io/plancia/"
+    prova("sito: i motori di ricerca trovano un h1 solo, l'indirizzo ufficiale, la mappa e i dati del programma",
+          len(re.findall(r"<h1[ >]", testo)) == 1 and "noindex" not in testo
+          and f'<link rel="canonical" href="{ufficiale}">' in testo
+          and 120 <= len(descrizione) <= 160
+          and len(re.search(r"<title>([^<]*)</title>", testo).group(1)) < 60
+          and dati.get("url") == ufficiale and dati.get("description") == descrizione
+          and f"<loc>{ufficiale}</loc>" in (RADICE / "site" / "sitemap.xml").read_text(encoding="utf-8"),
+          descrizione)
     pesanti = [f.name for f in (RADICE / "site" / "img").glob("*.png") if f.stat().st_size > 1_000_000]
     prova("ogni PNG del sito pesa meno di 1 MB", not pesanti, str(pesanti))
 
