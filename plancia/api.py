@@ -449,6 +449,9 @@ class Handler(BaseHTTPRequestHandler):
         first = lambda k, d=None: (query.get(k) or [d])[0]
         if path == "/api/compartimenti":
             return self._json(compartimenti_info(first("compartimento")))
+        if path == "/api/pagina" and first("subito"):
+            return self._json(pagina.ultima(first("p", "oggi"), recap.lang_or_default(first("lang")),
+                                            first("compartimento") or ""))
         if path == "/api/riepiloghi":    # non dice niente del lavoro di nessuno
             conn = store.connect()
             try:
@@ -487,8 +490,22 @@ class Handler(BaseHTTPRequestHandler):
                 data = project_detail(conn, urllib.parse.unquote(m.group(1)))
                 return self._json(data) if data else self._error(404, "progetto inesistente")
             if path == "/api/pagina":
-                return self._json(pagina.componi(conn, first("p", "oggi"),
-                                                 recap.lang_or_default(first("lang"))))
+                lang = recap.lang_or_default(first("lang"))
+                d = pagina.componi(conn, first("p", "oggi"), lang)
+                # tutto in una richiesta: la pagina si disegna una volta sola
+                for b in d["blocchi"]:
+                    if b["tipo"] == "prossimi":
+                        b["dati"] = prossimi_raggruppati(conn)
+                        for g in b["dati"]["aree"] + [{"righe": b["dati"]["senza_area"]}]:
+                            g["name"] = pagina.corto(g.get("name"))
+                            for r in g["righe"]:
+                                r["name"] = pagina.corto(r["name"])
+                    elif b["tipo"] == "proposte":
+                        from . import proposte as _prop
+                        b["voci"] = _prop.calcola(conn, lang)
+                        _prop.salva(conn, b["voci"])
+                pagina.ricorda(d, lang, first("compartimento") or "")
+                return self._json(d)
             if path == "/api/pagina/esporta":
                 return self._json(pagina.esporta(conn, first("p", "oggi")))
             m = re.match(r"^/api/pagina/immagine/(\d+)\.\w+$", path)
@@ -1061,6 +1078,9 @@ class Handler(BaseHTTPRequestHandler):
             # _sw_js): se le due divergessero, la shell in cache e quella
             # che la pagina chiede non sarebbero piu' la stessa.
             html = html.replace("__PLANCIA_V__", str(_versione_shell()))
+            # la lingua scritta in config.json vince su quella del browser, alla prima apertura
+            lingua = config.load_config().get("lingua")
+            html = html.replace("__PLANCIA_LINGUA__", lingua if lingua in ("it", "en") else "")
             return self._send(200, html, "text/html; charset=utf-8")
         if path == "/sw.js":
             # Il service worker sta alla radice (uno script controlla solo le

@@ -463,6 +463,13 @@ def _taglia(testo, massimo=150) -> str:
     return testo if len(testo) <= massimo else testo[:massimo].rsplit(" ", 1)[0].rstrip(",;:. ") + "…"
 
 
+def corto(nome) -> str:
+    """Il nome di un progetto in una riga della pagina: di un nome lungo coi due punti
+    ("Tesi: il titolo di lavoro di marzo") basta quello che c'e' prima."""
+    nome = nome or ""
+    return nome.split(":")[0].strip() if len(nome) > 28 and ":" in nome[2:] else nome
+
+
 def _scadenze(conn, b, adesso, lang, progetti, vietate) -> dict:
     """I task con una data: i prossimi, quelli in ritardo da poco, e quanti sono vecchi.
     Un task scaduto da due settimane non e' piu' una scadenza, e' un task da rivedere: si
@@ -486,7 +493,7 @@ def _scadenze(conn, b, adesso, lang, progetti, vietate) -> dict:
             continue
         voci.append({"titolo": _taglia(r["title"]), "quando": g, "ritardo": g < oggi,
                      "detta": _data_detta(g, oggi, lang), "task": r["id"],
-                     "progetto": r["key"], "progetto_nome": r["name"]})
+                     "progetto": r["key"], "progetto_nome": corto(r["name"])})
     return {"voci": voci, "vecchie": vecchie}
 
 
@@ -527,7 +534,7 @@ def _mosse(conn, b, adesso, lang, progetti, vietate) -> dict:
         g = gruppi.setdefault(r["repo"], {
             "ts": r["date"], "titolo": _taglia(_RX_ETICHETTA.sub("", prima_riga)),
             "progetto": r["key"], "commit": 0, "chat": 0,
-            "progetto_nome": r["repo"] if r["pid"] in contenitori else r["name"] or r["repo"],
+            "progetto_nome": r["repo"] if r["pid"] in contenitori else corto(r["name"]) or r["repo"],
             "_pid": r["pid"]})
         g["commit"] += 1
     con_commit = {g["_pid"] for g in gruppi.values() if g["_pid"]} - contenitori
@@ -546,7 +553,7 @@ def _mosse(conn, b, adesso, lang, progetti, vietate) -> dict:
         elif r["title"]:
             fuori.append({"ts": r["ended_at"], "titolo": _taglia(r["title"]), "sessione":
                           r["session_id"], "progetto": r["key"], "tipo": "chat",
-                          "progetto_nome": "" if r["project_id"] in contenitori else r["name"]})
+                          "progetto_nome": "" if r["project_id"] in contenitori else corto(r["name"])})
     for g in gruppi.values():
         pid = g.pop("_pid")
         n = 0 if pid in contenitori else chat.pop(pid, 0)
@@ -602,7 +609,7 @@ def _una_cosa(conn, adesso, lang, progetti, vietate):
         g = r["due"][:10]
         perche = t["scade" if g >= oggi else "era"].format(q=_data_detta(g, oggi, lang))
         if r["name"] and not progetti:
-            perche += " " + t["nel"].format(p=r["name"])
+            perche += " " + t["nel"].format(p=corto(r["name"]))
         return {"titolo": _taglia(r["title"], 140), "perche": perche, "task": r["id"],
                 "progetto": r["key"], "progetto_nome": r["name"]}
     dove, valori = _solo(progetti, "p.id")
@@ -613,7 +620,7 @@ def _una_cosa(conn, adesso, lang, progetti, vietate):
         if _vietata(vietate, r["next_action"], r["name"]):
             continue
         return {"titolo": _taglia(r["next_action"], 140),
-                "perche": t["prossimo"].format(p=r["name"]),
+                "perche": t["prossimo"].format(p=corto(r["name"])),
                 "progetto": r["key"], "progetto_nome": r["name"]}
     return None
 
@@ -641,7 +648,7 @@ def _pubblica(conn, v: dict, con_destino=False) -> dict:
     fuori = {"id": v["id"], "chiave": v["chiave"], "titolo": v["titolo"], "testo": v["testo"],
              "autore": v["autore"], "scritta": v["aggiornata_at"], "scade": v["scade_at"],
              "stato": v["stato"], "ordine": v["ordine"], "progetto": v.get("progetto"),
-             "progetto_nome": v.get("progetto_nome"), **d}
+             "progetto_nome": corto(v.get("progetto_nome")), **d}
     if v["tipo"] == "decisioni":
         fuori.update(nota=v["nota"], risposta_il=v["risposta_at"], recapito=v["recapito"])
         if con_destino:
@@ -789,6 +796,42 @@ def in_testo(d: dict) -> str:
         if b["tipo"] == "consumi" and b.get("totale"):
             righe.append(f"  {b['totale']} token scritti in sette giorni, {b['oggi']} oggi")
     return "\n".join(righe)
+
+
+def _ricordo(pagina, lang, compartimento):
+    """Il file dell'ultima pagina composta, e la firma delle impostazioni che decidono che
+    cosa si puo' vedere: se cambiano, quella pagina non si mostra piu' nemmeno un istante."""
+    cfg = config.load_config()
+    firma = json.dumps([cfg.get(k) for k in ("parole_escluse", "cartelle_escluse",
+                                             "sessioni_escluse", "compartimenti", "riepiloghi")],
+                       sort_keys=True, ensure_ascii=False)
+    nome = hashlib.sha256(f"{pagina}|{lang}|{compartimento}".encode("utf-8")).hexdigest()[:16]
+    return config.DATA_DIR / "cache" / f"pagina-{nome}.json", hashlib.sha256(
+        firma.encode("utf-8")).hexdigest()
+
+
+def ricorda(d: dict, lang, compartimento="") -> None:
+    """Tiene l'ultima pagina composta: chi apre la dashboard la vede subito, mentre quella
+    nuova si prepara. Non solleva: e' una comodita'."""
+    try:
+        f, firma = _ricordo(d["pagina"], lang, compartimento)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".%d.tmp" % os.getpid())
+        tmp.write_text(json.dumps({"firma": firma, "pagina": d}, ensure_ascii=False, default=str), "utf-8")
+        os.replace(tmp, f)
+    except OSError:
+        pass
+
+
+def ultima(pagina, lang, compartimento=""):
+    """L'ultima pagina composta oggi, o None. Non apre il database."""
+    try:
+        f, firma = _ricordo(_pagina_valida(pagina), lang, compartimento)
+        d = json.loads(f.read_text("utf-8"))
+        fresca = datetime.fromtimestamp(f.stat().st_mtime).date() == datetime.now().date()
+        return d["pagina"] if d.get("firma") == firma and fresca else None
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def aperte(conn) -> int:

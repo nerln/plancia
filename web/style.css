@@ -385,6 +385,10 @@ a.ghost, a.btn { text-decoration: none; }
 .p-aggiungi input, .pagina .chiedi-form input { flex: 1; min-height: 38px; }
 .p-idea .p-quota { grid-template-columns: 7em minmax(0, 1fr); max-width: 320px; }
 .p-piede { margin-top: 26px; padding: 0 4px; color: var(--text-3); font-size: var(--t-sm); }
+.p-chiusa summary { cursor: pointer; padding: 6px 4px; color: var(--text-2); }
+.p-chiusa summary h2 { display: inline; font-size: var(--t-lg); font-weight: 700; color: var(--text); }
+.p-chiusa[open] summary { padding-bottom: 12px; }
+.p-vecchie { margin-bottom: 18px; }
 #ed-blocchi { margin-top: 16px; }
 #ed-blocchi label { cursor: pointer; }
 #ed-blocchi input { margin-right: 8px; vertical-align: -1px; }
@@ -394,6 +398,8 @@ a.ghost, a.btn { text-decoration: none; }
 @container (min-width: 780px) {
   .p-griglia:not(.sola) { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 32px; align-items: start; }
   .p-griglia:not(.sola) .p-col { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+  .p-col:first-child [data-blocco="consumi"] .gruppo { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .p-col:first-child .p-cons + .p-cons { border-top: 0; border-left: 1px solid var(--line); }
   .p-carta.con-foto { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); }
   .p-carta.con-foto .p-foto img { height: 100%; aspect-ratio: auto; min-height: 260px; }
 }
@@ -667,8 +673,11 @@ table.tabella { width: 100%; border-collapse: collapse; font-size: var(--t-md); 
   .pagina .mini { min-height: 34px; padding-inline: 12px; }
 }
 @media (max-width: 500px) {
-  .topbar-actions { flex-wrap: wrap; }
-  .topbar-actions #sel-compartimento { flex: 1 1 100%; min-width: 0; max-width: none; order: -1; }
+  /* una riga sola: titolo e ora accanto, il compartimento accanto alla ricerca */
+  .topbar { min-height: 0; padding: 6px 14px; gap: 4px 8px; }
+  .tb-titolo { display: flex; align-items: baseline; gap: 8px; }
+  .topbar-actions #sel-compartimento { flex: 0 1 auto; width: 7.6em; min-width: 0; }
+  .ricerca kbd { display: none; }
   .menu-imp { right: 8px; left: 8px; width: auto; }
 }
 

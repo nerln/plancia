@@ -186,12 +186,11 @@ const DISEGNA = {
           <div class="s">${esc(cap(v.detta))}${v.progetto_nome ? ' · ' + esc(v.progetto_nome) : ''}</div></div>
       </${v.task || v.url ? 'a' : 'div'}>`).join('');
     return sezione('scadenze', b.titolo ? esc(b.titolo) : P('scadenze'), `<div class="gruppo">${
-      righe || `<p class="p-vuoto">${P('scad_0', { n: b.giorni })}</p>`}${b.vecchie ? `
-      <a class="altri" href="#/lavagna">${b.vecchie === 1 ? P('vecchie_1') : P('vecchie_n', { n: b.vecchie })}</a>` : ''}</div>`);
+      righe || `<p class="p-vuoto">${P('scad_0', { n: b.giorni })}</p>`}</div>`);
   },
 
   mosse(b, d) {
-    const TETTO = d.modello === 'settimana' ? 16 : 8, giorni = Math.round(b.ore / 24);
+    const TETTO = d.modello === 'settimana' ? 16 : 12, giorni = Math.round(b.ore / 24);
     const righe = b.voci.map((v, i) => {
       const dove = v.task ? `#/lavagna/${v.task}` : v.progetto ? `#/progetti/${encodeURIComponent(v.progetto)}` : v.url;
       const sotto = [v.progetto_nome && v.progetto_nome !== v.titolo ? v.progetto_nome : '', v.dettaglio,
@@ -229,16 +228,22 @@ const DISEGNA = {
         <div class="side"><button class="mini" data-pag="togli" data-id="${v.id}">${P('togli')}</button></div></div>`).join('')}</div>`);
   },
 
-  prossimi(b, d, extra) {
-    return extra.prossimi && (extra.prossimi.aree.length || extra.prossimi.senza_area.length)
-      ? sezione('prossimi', b.titolo ? esc(b.titolo) : P('da_riprendere'), panelloProssimi(extra.prossimi)) : '';
+  // Quello che e' rimasto indietro sta chiuso in fondo: c'e', ma non pesa sulla giornata.
+  prossimi(b, d) {
+    const s = d.blocchi.find((x) => x.tipo === 'scadenze'), n = s ? s.vecchie : 0;
+    const righe = b.dati && (b.dati.aree.length || b.dati.senza_area.length) ? panelloProssimi(b.dati) : '';
+    return righe || n ? chiusa('prossimi', b.titolo ? esc(b.titolo) : P('da_riprendere'), `${n ? `<div class="gruppo p-vecchie">
+      <a class="altri" href="#/lavagna">${n === 1 ? P('vecchie_1') : P('vecchie_n', { n })}</a></div>` : ''}${righe}`) : '';
   },
 
-  proposte(b, d, extra) {
-    return extra.proposte.length ? sezione('proposte', b.titolo ? esc(b.titolo) : P('proposte'),
-      `<div class="gruppo">${extra.proposte.map(rigaProposta).join('')}</div>`) : '';
+  proposte(b) {
+    return b.voci.length ? chiusa('proposte', b.titolo ? esc(b.titolo) : P('proposte'),
+      `<div class="gruppo">${b.voci.map(rigaProposta).join('')}</div>`) : '';
   },
 };
+
+const chiusa = (tipo, titolo, corpo) => `
+  <section class="p-sez" data-blocco="${tipo}"><details class="p-chiusa"><summary><h2>${titolo}</h2></summary>${corpo}</details></section>`;
 
 const altreRighe = (n) => (n > 0 ? `<button class="altri" type="button" data-pag="altre">${P('altre', { n })}</button>` : '');
 
@@ -306,28 +311,36 @@ function quota(s) {
 /* Su uno schermo largo le cose da fare stanno nella colonna grande e quelle da sapere
    in quella accanto; su uno stretto tornano nell'ordine della pagina (`order`). Nella
    settimana quello che si e' mosso e' il contenuto, non il contorno. */
-const DI_LATO = { giornata: ['scadenze', 'mosse', 'consumi'], progetto: ['scadenze', 'mosse', 'consumi'],
-  settimana: ['scadenze', 'consumi'] };
+const DI_LATO = { giornata: ['scadenze', 'mosse'], progetto: ['scadenze', 'mosse'], settimana: ['scadenze', 'consumi'] };
+
+const indirizzoPagina = (chiave) => '/api/pagina?p=' + encodeURIComponent(chiave) + '&lang=' + UILANG;
 
 async function vistaPagina(chiave) {
-  const [d, prossimi, proposte] = await Promise.all([
-    api('/api/pagina?p=' + encodeURIComponent(chiave) + '&lang=' + UILANG),
-    chiave === 'oggi' ? api('/api/prossimi').catch(() => null) : null,
-    chiave === 'oggi' ? api('/api/proposte?lang=' + UILANG).catch(() => []) : [],
-  ]);
+  const d = await api(indirizzoPagina(chiave));
   if (PAG.chiave !== chiave) { PAG.indice = 0; PAG.nota = false; }
-  Object.assign(PAG, { dati: d, chiave, extra: { prossimi, proposte } });
+  Object.assign(PAG, { dati: d, chiave });
   return disegnaPagina();
+}
+
+/* L'ultima pagina composta oggi, che il server tiene pronta: si vede subito mentre
+   quella nuova si prepara. "" se non c'e'. */
+async function ultimaPagina(chiave) {
+  try {
+    const d = await api(indirizzoPagina(chiave) + '&subito=1');
+    if (!d) return '';
+    Object.assign(PAG, { dati: d, chiave });
+    return disegnaPagina();
+  } catch (e) { return ''; }
 }
 
 function disegnaPagina() {
   const d = PAG.dati, prima = [], grande = [], lato = [], diLato = DI_LATO[d.modello] || DI_LATO.giornata;
   d.blocchi.forEach((b, i) => {
     if (b.tipo === 'una_cosa') { prima.push(DISEGNA.una_cosa(b, d)); return; }
-    const html = DISEGNA[b.tipo](b, d, PAG.extra);
-    if (html) (diLato.includes(b.tipo) ? lato : grande).push(html.replace('<section ', `<section style="order:${i}" `));
+    const html = DISEGNA[b.tipo](b, d);
+    if (html) (diLato.includes(b.tipo) ? lato : grande).push(html.replace('<section ', `<section style="order:${i * 2}" `));
   });
-  if (d.pagina === 'oggi') grande.push(chiediQui());
+  if (d.pagina === 'oggi') grande.push(chiediQui(d.blocchi.findIndex((b) => b.tipo === 'prossimi')));
   const progetto = d.progetto;
   return `
   <div class="view-tools p-barra-vista">
@@ -344,8 +357,9 @@ function disegnaPagina() {
   </div>`;
 }
 
-const chiediQui = () => `
-  <section class="p-sez" style="order:99"><header class="p-testa"><h2>${P('chiedi')}</h2><span class="s">${P('chiedi_p')}</span></header>
+/* Prima di quello che sta chiuso in fondo, se c'e'. */
+const chiediQui = (prima) => `
+  <section class="p-sez" style="order:${prima < 0 ? 99 : prima * 2 - 1}"><header class="p-testa"><h2>${P('chiedi')}</h2><span class="s">${P('chiedi_p')}</span></header>
     <form data-form="chiedi" class="chiedi-form"><input type="text" name="domanda" placeholder="${P('chiedi_ph')}" aria-label="${P('chiedi_ph')}" autocomplete="off">
       <button class="btn" type="submit">${P('chiedi')}</button></form>
     <div id="qa-bolle">${((state.recap || {}).qa || []).map((b) => `<div class="bolla ${b.mia ? 'mia' : 'sua'}">${esc(b.testo)}</div>`).join('')}</div></section>`;
@@ -355,7 +369,7 @@ function ridisegna(tipo) {
   const el = $(`.pagina [data-blocco="${tipo}"]`), b = PAG.dati.blocchi.find((x) => x.tipo === tipo);
   if (!el || !b) return;
   const ordine = el.style.order;
-  el.outerHTML = DISEGNA[tipo](b, PAG.dati, PAG.extra);
+  el.outerHTML = DISEGNA[tipo](b, PAG.dati);
   const nuovo = $(`.pagina [data-blocco="${tipo}"]`);
   if (nuovo) nuovo.style.order = ordine;
 }
@@ -406,7 +420,7 @@ function contoAllaRovescia() {
   if (!inCorso.length) {
     PAG.timer = setTimeout(async () => {
       PAG.chiusura = {};
-      try { PAG.dati = await api('/api/pagina?p=' + encodeURIComponent(PAG.chiave) + '&lang=' + UILANG); } catch (e) { return; }
+      try { PAG.dati = await api(indirizzoPagina(PAG.chiave)); } catch (e) { return; }
       if (!staScrivendo()) ridisegna('decisioni');
     }, 1800);
     return;

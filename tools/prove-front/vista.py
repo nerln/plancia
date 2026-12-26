@@ -105,7 +105,7 @@ def _prova_task_aperti_non_piu_titolo(prova, sorgente, pagina):
           "")
     # il titolo adesso lo da' la pagina (web/pagina.js), nelle due lingue
     prova("il blocco di Oggi ha invece un titolo suo, 'da_riprendere', in italiano e in inglese",
-          "P('da_riprendere'), panelloProssimi(" in pagina and pagina.count("da_riprendere: '") == 2, "")
+          "P('da_riprendere')" in pagina and "panelloProssimi(b.dati)" in pagina and pagina.count("da_riprendere: '") == 2, "")
 
 
 def _prova_albero_chiuso_solo_cartelle_viste(prova, sorgente):
@@ -149,16 +149,17 @@ def _prova_classi(prova, sorgente):
 
 def _prova_oggi_aspetta_prossimi_prima_di_tornare(prova, sorgente, pagina):
     # Punto 7 del lotto: mai un segnaposto "carico..." per il solo pannello.
-    # Statico: views.oggi passa da vistaPagina (web/pagina.js), che deve
-    # aspettare /api/prossimi (qualunque esito) PRIMA di disegnare la vista.
+    # Statico: views.oggi passa da vistaPagina (web/pagina.js), che aspetta la
+    # pagina PRIMA di disegnare; i prossimi passi arrivano dentro la stessa
+    # risposta (plancia/api.py), quindi non possono mancare da soli.
     inizio = pagina.index("async function vistaPagina(")
     corpo = pagina[inizio:pagina.index("\n}", inizio)]
-    pos_await = corpo.find("await Promise.all(")
-    pos_fetch = corpo.find("/api/prossimi').catch(")
+    pos_await = corpo.find("await api(indirizzoPagina(chiave))")
+    pos_fetch = pagina.find("panelloProssimi(b.dati)")
     pos_return = corpo.find("return disegnaPagina()")
-    prova("views.oggi chiama /api/prossimi prima del return (niente 'carico...' di pannello)",
+    prova("views.oggi aspetta la pagina, coi prossimi passi dentro, prima del return (niente 'carico...' di pannello)",
           "views.oggi = (param) => vistaPagina(" in sorgente
-          and -1 < pos_await < pos_fetch < pos_return,
+          and -1 < pos_await < pos_return and pos_fetch > -1,
           f"await={pos_await} fetch={pos_fetch} return={pos_return}")
 
 

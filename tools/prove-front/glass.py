@@ -185,8 +185,8 @@ def _prova_dashboard(prova, radice):
     prova("web/pagina.js: Oggi non ha piu' bento, nastro, agenti ne' 'aggiornato': blocchi, prossimi, proposte, domanda",
           "views.oggi = (param) => vistaPagina(" in js
           and "bento" not in vista and "nastro(" not in vista and "ago(d.ultimo_sync)" not in vista
-          and 'class="pagina"' in vista and "panelloProssimi(" in vista and "extra.proposte.map(rigaProposta)" in vista
-          and "chiediQui()" in vista, "")
+          and 'class="pagina"' in vista and "panelloProssimi(" in vista and "b.voci.map(rigaProposta)" in vista
+          and "chiediQui(" in vista, "")
     prova("web/app.js: nessuna palette a comparsa (#palette): la ricerca e' il campo in alto",
           "#palette" not in js and "openPalette" not in js, "")
 

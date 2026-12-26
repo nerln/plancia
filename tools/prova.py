@@ -158,9 +158,9 @@ def base():
     r = recap.build(conn, lang="en", engine="template", cache=True)
     prova("il riepilogo in cache torna fresco",
           recap.solo_cache(conn, "en").get("fresco") is True)
-    prova("il riepilogo in cache non torna in un'altra lingua",
-          recap.solo_cache(conn, "it").get("testo") is None,
-          "la cache tiene una lingua sola")
+    prova("chiesto in un'altra lingua torna in quella lingua, dai dati, senza un modello",
+          recap.solo_cache(conn, "it")["testo"] not in ("", None, r["testo"])
+          and recap.solo_cache(conn, "it")["fonte"] == "modello")
 
     # -------------------------------------------------------- indice dei turni
     # Fino al 9 agosto 2026 la ricerca vedeva il solo primo prompt di ogni

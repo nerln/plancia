@@ -440,7 +440,7 @@ const UIPARAM = new URLSearchParams(location.search).get('ui');
 // `?memoria=grafo` apre la Memoria gia' sul grafo invece che sull'elenco: serve a
 // chi deve fotografare la vista (tools/scatti.sh) e non puo' premere il pulsante.
 const MODO_MEMORIA = new URLSearchParams(location.search).get('memoria') === 'grafo' ? 'grafo' : 'elenco';
-let UILANG = UIPARAM || storageGet('plancia-ui') ||
+let UILANG = UIPARAM || storageGet('plancia-ui') || document.documentElement.dataset.lingua ||
   (navigator.language.startsWith('it') ? 'it' : 'en');
 if (UIPARAM) storageSet('plancia-ui', UIPARAM);
 const T = (s) => {
@@ -2771,6 +2771,10 @@ async function route() {
     delete view.dataset.memoria;
     view.innerHTML = `<div class="vuoto">${T('carico…')}</div>`;
     spiaAggiorna(null);
+    if (name === 'oggi' || name === 'pagina') {
+      const pronta = await ultimaPagina(name === 'oggi' && param !== 'settimana' ? 'oggi' : param);
+      if (pronta && giro === state.giro && !ric.aperta) { view.innerHTML = pronta; spiaAggiorna('aggiorno'); }
+    }
   }
   const scorriVia = view.scrollTop;
 

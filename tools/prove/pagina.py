@@ -360,6 +360,21 @@ def dentro(prova) -> None:
           http("POST", "/api/pagina/voce", {"tipo": "idee", "titolo": "Mia", "sessione": SID % 1})[0] == 200
           and conn.execute("SELECT sessione, autore FROM voci WHERE titolo='Mia'").fetchone()[:] == ("", "tu"))
 
+    # ------------------------------------------------------------ l'ultima pagina, subito
+    prova("un nome lungo coi due punti si accorcia, uno corto no",
+          pagina.corto("Tesi: il titolo di lavoro di marzo") == "Tesi" and pagina.corto("Faro: uno") == "Faro: uno")
+    fresca = http("GET", "/api/pagina?p=oggi&lang=it")[1]
+    prova("la pagina porta con se' i prossimi passi e i suggerimenti: una richiesta sola",
+          all(k in next(b for b in fresca["blocchi"] if b["tipo"] == t) for t, k in
+              (("prossimi", "dati"), ("proposte", "voci"))))
+    prova("l'ultima pagina composta si riapre subito, e solo quella",
+          http("GET", "/api/pagina?p=oggi&lang=it&subito=1")[1] == fresca
+          and http("GET", "/api/pagina?p=settimana&lang=it&subito=1")[1] is None)
+    a_parte.configura(parole_escluse=["qualcosa"])
+    prova("cambiato quello che si puo' vedere, non si mostra piu' nemmeno per un istante",
+          http("GET", "/api/pagina?p=oggi&lang=it&subito=1")[1] is None)
+    a_parte.configura(parole_escluse=[])
+
     # ------------------------------------------------------------ compartimenti
     if os.name == "nt":
         for n in range(3):
