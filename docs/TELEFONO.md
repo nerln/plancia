@@ -20,14 +20,16 @@ come `https://<computer>.<rete>.ts.net`. Dal telefono, con Tailscale acceso, si 
 
 ## Che cosa serve in Plancia prima di accenderla
 
-Chi carica la pagina riceve il token delle scritture. Su `127.0.0.1` va bene, dietro Tailscale
-vuol dire che ogni dispositivo della rete potrebbe scrivere. Prima di accendere servono tre cose
-piccole, con le loro prove:
+Plancia risponde solo a chi la chiama `127.0.0.1` o `localhost` da questo computer: una
+richiesta con il nome Tailscale riceve 403. E chi carica la pagina riceve il token delle
+scritture, quindi dietro Tailscale ogni dispositivo della rete potrebbe scrivere. Prima di
+accendere servono tre cose piccole, con le loro prove:
 
-1. una chiave `accessi` in config.json con gli indirizzi mail ammessi: Tailscale li mette
-   nell'intestazione `Tailscale-User-Login` di ogni richiesta, e una richiesta passata da lì
-   senza un nome ammesso riceve 403;
-2. il controllo dell'intestazione `Host`: `127.0.0.1`, `localhost` e il nome Tailscale, nient'altro;
+1. una chiave in config.json con il nome Tailscale di questo computer, vuota di serie, che si
+   aggiunge ai nomi ammessi;
+2. una chiave `accessi` con gli indirizzi mail ammessi: Tailscale li mette nell'intestazione
+   `Tailscale-User-Login` di ogni richiesta, e una richiesta passata da lì senza un nome
+   ammesso riceve 403;
 3. dal telefono solo la pagina: leggere, rispondere, aggiungere un'idea. Lanciare agenti e
    cambiare le impostazioni resta al computer.
 

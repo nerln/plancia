@@ -1,7 +1,8 @@
 """Server locale: API REST e dashboard.
 
-Ascolta solo su 127.0.0.1. Le scritture chiedono il token in ~/.plancia/token,
-così un'altra pagina aperta nel browser non può toccare i dati.
+Ascolta solo su 127.0.0.1 e risponde solo a chi lo chiama con un nome di questo
+computer (`_chiamato_da_casa`). Le scritture chiedono anche il token in ~/.plancia/token.
+Così un'altra pagina aperta nel browser non può leggere né toccare i dati.
 """
 
 import json
@@ -357,6 +358,31 @@ class Handler(BaseHTTPRequestHandler):
             return json.loads(raw.decode("utf-8"))
         except Exception:
             return {}
+
+    # Ascoltare su 127.0.0.1 ferma le altre macchine, non un sito aperto nel browser di
+    # questa: se il suo nome comincia a puntare qui, per il browser quella pagina e Plancia
+    # sono la stessa origine, e leggerebbe tutto, token compreso. Il nome pero' resta scritto
+    # in `Host`. Si guarda qui, prima di ogni metodo e di ogni rotta.
+    def _chiamato_da_casa(self) -> bool:
+        """La richiesta e' per questo computer (`Host`) e non viene da un'altra pagina
+        (`Origin`, che il browser mette da se'; l'app del Mac e gli hook non lo mandano)."""
+        host = [h.strip().lower() for h in self.headers.get_all("Host") or []]
+        porta = self.server.server_address[1]
+        if len(host) != 1 or host[0] not in (f"127.0.0.1:{porta}", f"localhost:{porta}",
+                                             f"[::1]:{porta}"):
+            return False
+        return all(o.strip().lower() == "http://" + host[0]
+                   for o in self.headers.get_all("Origin") or [])
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if self._chiamato_da_casa():
+            return True
+        self.close_connection = True
+        self._send(403, json.dumps({"errore": "Plancia risponde solo a questo computer"}),
+                   extra={"Connection": "close"})
+        return False
 
     def _authorised(self) -> bool:
         return self.headers.get("X-Plancia-Token") == config.get_token()
