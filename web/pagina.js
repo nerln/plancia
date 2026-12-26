@@ -108,6 +108,13 @@ const punti = (n) => (Math.round((+n || 0) * 10) / 10).toLocaleString(LOC());
 const token = (n) => (n >= 1e6 ? (n / 1e6).toLocaleString(LOC(), { maximumFractionDigits: 1 }) + (UILANG === 'en' ? 'M' : ' milioni')
   : n >= 1000 ? Math.round(n / 1000).toLocaleString(LOC()) + (UILANG === 'en' ? 'k' : ' mila') : String(n || 0));
 
+/* Una fine scritta come data tecnica si legge come la direbbe una persona. */
+function quandoFine(s) {
+  const d = /^\d{4}-\d\d-\d\d/.test(s) ? new Date(s.length === 10 ? s + 'T12:00' : s) : null;
+  if (!d || isNaN(d)) return s;
+  return d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) + (s.length > 10 ? ', ' + oraCorta(d) : '');
+}
+
 /* L'ora se e' di oggi, "ieri", o il giorno: una colonna sola che si legge in fretta. */
 function quandoMossa(ts) {
   const d = new Date(ts), ora = new Date();
@@ -300,7 +307,7 @@ function quota(s) {
       <i class="speso" style="width:${pc(s.spesi)}%"></i><i class="riserva" style="width:${pc(s.riserva)}%"></i>
       ${s.limite != null ? `<i class="limite" style="left:${pc(s.limite)}%"></i>` : ''}</div>
     <div class="p-legenda">${voce('speso', s.spesi, P('spesi'))}${voce('resto', resto, P('restano'))}${voce('riserva', s.riserva, P('riserva'))}${voce('limite', s.limite, P('limite'))}</div>
-    ${s.fine || s.testo || s.nota ? `<p class="s">${[s.fine && P('fino', { f: esc(s.fine) }), esc(s.testo || s.nota || '')].filter(Boolean).join(' ')}</p>` : ''}
+    ${s.fine || s.testo || s.nota ? `<p class="s">${[s.fine && P('fino', { f: esc(quandoFine(s.fine)) }), esc(s.testo || s.nota || '')].filter(Boolean).join(' ')}</p>` : ''}
     ${s.parti && s.parti.length ? `<details><summary>${P('per_chat')}</summary>${s.parti.map((x) => `
       <div class="p-quota"><span class="truncate">${esc(x.nome)}</span><span class="p-barra"><i class="${x.tetto && x.spesi >= x.tetto ? 'pieno' : ''}" style="width:${x.tetto ? Math.min(100, x.spesi / x.tetto * 100) : 0}%"></i></span>
         <em class="num">${punti(x.spesi)}/${punti(x.tetto)}</em></div>`).join('')}</details>` : ''}

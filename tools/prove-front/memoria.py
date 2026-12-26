@@ -620,7 +620,9 @@ def _dinamica_vera(radice, chrome):
         # sparisce da solo quando ne arriva uno nuovo, e la sua assenza e'
         # come si vede che il reload e' successo.
         _valuta(sock, 6, "window.__preReload = true")
-        _cdp(sock, 7, "Page.reload", {"ignoreCache": True})
+        # Senza ignoreCache: quella e' la ricarica forzata, che Chrome fa saltando il
+        # service worker (passava o cadeva a seconda dei tempi).
+        _cdp(sock, 7, "Page.reload", {})
         marcatore_sparito, vista_dopo_reload = False, None
         scadenza = time.time() + 10
         while time.time() < scadenza:

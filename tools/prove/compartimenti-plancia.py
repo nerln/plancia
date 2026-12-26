@@ -1995,10 +1995,10 @@ def _prova_terzo_giro(prova, base: Path) -> None:
     css = (RADICE / "web" / "style.css").read_text("utf-8")
     app = (RADICE / "web" / "app.js").read_text("utf-8")
     m = re.search(r"@media \(max-width: 500px\) \{(.*?)\n\}", css, re.S)
-    prova("front: sotto i 500 px il selettore di compartimento va a capo e prende la "
-          "riga intera (non esce dallo schermo)",
-          m is not None and "#sel-compartimento" in m.group(1) and "flex-wrap: wrap" in m.group(1)
-          and "min-width: 0" in m.group(1), (m.group(1) if m else "nessuna regola")[:200])
+    prova("front: sotto i 500 px il selettore di compartimento sta accanto alla ricerca e si "
+          "stringe (non esce dallo schermo e non ruba una riga)",
+          m is not None and "#sel-compartimento" in m.group(1) and "min-width: 0" in m.group(1)
+          and "flex: 0 1 auto" in m.group(1), (m.group(1) if m else "nessuna regola")[:200])
     prova("front: il selettore non ha piu' una larghezza minima scritta in linea (batterebbe "
           "la regola del CSS)", "sel.style.minWidth" not in app)
     gestore = app.split("sel.addEventListener('change'", 1)[-1].split("});", 1)[0]
