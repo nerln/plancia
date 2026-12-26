@@ -17,7 +17,7 @@ QUEUE = os.path.join(DATA, "queue", "hooks.jsonl")
 BRIEFING = os.path.join(DATA, "briefing.md")
 DB = os.path.join(DATA, "plancia.db")
 CONFIG = os.path.join(DATA, "config.json")
-MAX_CONTEXT = 2600
+MAX_CONTEXT = 1700  # solo il ripiego, se plancia.briefing non si carica
 
 # Stessa regola di plancia/esclusi._ID_VALIDO: un id di sessione (Claude Code
 # o Codex) è un uuid, e un valore con un'altra forma è quasi sempre un refuso
@@ -486,8 +486,6 @@ def run():
                     text = fh.read().strip()
         except Exception:
             text = ""
-        if len(text) > MAX_CONTEXT:
-            text = text[:MAX_CONTEXT].rsplit("\n", 1)[0] + "\n…"
         # L'avviso si aggiunge dopo il taglio: e' la riga che non deve mai
         # sparire, ed e' proprio quella che un briefing lungo mangerebbe.
         # Una sessione esclusa (o una configurazione di cui non ci si può
@@ -496,24 +494,36 @@ def run():
         # cartella privata riceveva comunque "questa cartella non risulta
         # legata a nessun progetto... se non c'è, creala", e un tool MCP
         # chiamato subito dopo scriveva davvero quella scheda.
+        coda = ""
         try:
             if not valido or comp_errore:
                 pass
             elif escluso:
-                text += "\n\nSessione privata: non registrare niente in Plancia."
+                coda = "\n\nSessione privata: non registrare niente in Plancia."
             elif ambito is not None:
                 if visore != viste.INCERTO:
-                    text += ancoraggio(record["cwd"], lambda p: viste.percorso_visibile(
+                    coda = ancoraggio(record["cwd"], lambda p: viste.percorso_visibile(
                         ambito, visore, p))
             else:
-                text += ancoraggio(record["cwd"])
+                coda = ancoraggio(record["cwd"])
         except Exception:
             pass
-        if text.strip():
-            _scrivi_stdout(json.dumps({"hookSpecificOutput": {
+        # Tutto quello che si scrive entra nel contesto della sessione: l'uscita intera
+        # sta sotto plancia.briefing.TETTO_BYTE_SESSIONE, e a farne le spese e' il
+        # briefing, mai la coda.
+        try:
+            if "plancia" not in sys.modules:
+                _carica_viste()   # rende importabile il pacchetto, come piu' sopra
+            from plancia import briefing as _briefing
+            uscita = _briefing.uscita_sessione(text, coda)
+        except Exception:
+            text = text[:MAX_CONTEXT].rsplit("\n", 1)[0] if len(text) > MAX_CONTEXT else text
+            uscita = json.dumps({"hookSpecificOutput": {
                 "hookEventName": "SessionStart",
-                "additionalContext": text,
-            }}, ensure_ascii=False) + "\n")
+                "additionalContext": text + coda,
+            }}, ensure_ascii=False) + "\n" if (text + coda).strip() else ""
+        if uscita:
+            _scrivi_stdout(uscita)
 
 
 try:

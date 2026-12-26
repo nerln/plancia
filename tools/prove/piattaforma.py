@@ -268,7 +268,14 @@ def _figlio() -> None:
     os.environ["PLANCIA_CLIPBOARD"] = "/fake/appunti --flag"
     passo("appunti_sostituiti", lambda: jarvis._copia_appunti("ciao"))
     del os.environ["PLANCIA_CLIPBOARD"]
-    passo("notifica", lambda: cli.cmd_notifica("Plancia", 'Ciao "mondo" ' + "x" * 300))
+    def notifica():
+        cli.cmd_notifica("Plancia", 'Ciao "mondo" ' + "x" * 300)
+        # su macOS il testo resta in un file per Plancia.app: lo si restituisce per la prova
+        cartella = Path(os.environ["PLANCIA_HOME"]) / "notifiche"
+        return sorted(json.loads(f.read_text("utf-8")) for f in cartella.glob("*.json")) \
+            if cartella.is_dir() else []
+
+    passo("notifica", notifica)
     passo("voce_sintesi", lambda: str(voice.sintesi_say("Ciao mondo", "it", casa / "o.wav")))
     passo("voce_riproduci", lambda: voice.riproduci(casa / "o.wav", attendi=True))
     passo("voce_parla", lambda: voice.parla("Ciao mondo", "it", "say", attendi=True))
@@ -353,6 +360,11 @@ def _r(dati, passo, campo="ritorno"):
 def _comandi(dati, passo):
     c = _r(dati, passo, "comandi")
     return c if isinstance(c, list) else []
+
+
+def _ritorno(dati, passo):
+    """Quello che un passo ha restituito."""
+    return _r(dati, passo, "ritorno")
 
 
 def _run(dati, passo):
@@ -469,6 +481,7 @@ def esegui(prova):
     if pf is not None:
         gruppo(_prove_nome, pf)
         gruppo(_prove_costruttori_puri, pf)
+        gruppo(_prove_notifica_senza_app, pf)
         gruppo(_prove_windows_con_percorsi_veri, pf)
     gruppo(_prove_installazione)
     gruppo(_prove_ripiego_e_strumenti_assenti)
@@ -697,9 +710,14 @@ def _prove_costruttori_puri(prova, pf):
           and "PowerShell" in pf.motore_voce_assente("windows"))
 
     # ---- notifica
-    prova("notifica mac: lo stesso osascript di sempre",
-          pf.comando_notifica("Plancia", "Ciao mondo", "mac")
-          == ["osascript", "-e", 'display notification "Ciao mondo" with title "Plancia"'])
+    prova("notifica mac (ripiego senza l'app): osascript con titolo e testo come argomenti, "
+          "mai dentro il sorgente AppleScript",
+          pf.comando_notifica("Plancia", 'Ciao "mondo"', "mac")
+          == ["osascript", "-e", "on run argv",
+              "-e", "display notification (item 2 of argv) with title (item 1 of argv)",
+              "-e", "end run", "Plancia", 'Ciao "mondo"'])
+    prova("notifica mac con l'app: open -g -j con il solo id nell'indirizzo",
+          pf.comando_notifica_app("ab12") == ["open", "-g", "-j", "plancia://notifica?id=ab12"])
     n = pf.comando_notifica("Plancia", "Non c'e' niente", "windows", _ha("powershell"))
     prova("notifica windows: PowerShell senza moduli esterni (NotifyIcon), apici raddoppiati",
           bool(n) and n[0] == "powershell" and "System.Windows.Forms.NotifyIcon" in n[-1]
@@ -837,6 +855,28 @@ def _prove_costruttori_puri(prova, pf):
                                  cerca_fn=_ha()) is None)
     prova("nomi per le frasi: launchd, Task Scheduler, systemd",
           [pf.nome_avvio(p) for p in PIATTAFORME] == ["launchd", "Task Scheduler", "systemd"])
+
+
+def _prove_notifica_senza_app(prova, pf):
+    """Fuori dai costruttori puri: importa cli e config, che la simulazione di Windows
+    (Path di Windows senza home) non regge."""
+    # se l'indirizzo plancia:// non risponde (app non installata) si ripiega su osascript
+    import tempfile as _tempfile
+    from plancia import cli as _cli, config as _cfg
+    vecchi = (_cfg.DATA_DIR, pf.esegui)
+    chiamate = []
+    try:
+        _cfg.DATA_DIR = Path(_tempfile.mkdtemp(prefix="plancia-prova-notifica-"))
+        pf.esegui = lambda argv, **kw: (chiamate.append(argv),
+                                        subprocess.CompletedProcess(argv, 1, "", ""))[1]
+        fatta = _cli._notifica_con_app("Plancia", "ciao")
+        rimasti = list((_cfg.DATA_DIR / "notifiche").glob("*.json"))
+    finally:
+        _cfg.DATA_DIR, pf.esegui = vecchi
+    prova("notifica: senza Plancia.app (open fallisce) torna False e toglie il file, "
+          "cosi' si ripiega su osascript",
+          fatta is False and not rimasti and bool(chiamate) and chiamate[0][0] == "open",
+          str(chiamate)[:160])
 
 
 def _prove_windows_con_percorsi_veri(prova, pf):
@@ -1106,15 +1146,21 @@ def _prove_installazione(prova):
               for p in PIATTAFORME))
 
     # ---- notifica
-    testo_notifica = "Ciao 'mondo' " + "x" * 207   # le virgolette diventano apici, poi 220 caratteri
-    prova("[mac] notifica: lo stesso osascript di sempre, testo tagliato a 220",
-          _run(dati["mac"], "notifica") == [["osascript", "-e",
-                                             'display notification "%s" with title "Plancia"' % testo_notifica]],
-          str(_run(dati["mac"], "notifica"))[:200])
+    testo_notifica = 'Ciao "mondo" ' + "x" * 207   # 220 caratteri, le virgolette restano
+    nm = _run(dati["mac"], "notifica")
+    prova("[mac] notifica: la pubblica Plancia.app (open -g -j plancia://notifica?id=...), "
+          "il testo non passa nell'indirizzo",
+          len(nm) == 1 and nm[0][:3] == ["open", "-g", "-j"]
+          and re.fullmatch(r"plancia://notifica\?id=[0-9a-f]{32}", nm[0][3] or "") is not None,
+          str(nm)[:200])
+    prova("[mac] notifica: titolo e testo intero (virgolette comprese) nel file per l'app",
+          _ritorno(dati["mac"], "notifica")
+          == [{"titolo": "Plancia", "testo": 'Ciao "mondo" ' + "x" * 300}],
+          str(_ritorno(dati["mac"], "notifica"))[:200])
     nw = _run(dati["windows"], "notifica")
     prova("[windows] notifica: PowerShell senza moduli esterni",
           len(nw) == 1 and nw[0][0] == "powershell" and "NotifyIcon" in nw[0][-1]
-          and "Ciao ''mondo''" in nw[0][-1], str(nw)[:200])
+          and "'Ciao \"mondo\" x" in nw[0][-1], str(nw)[:200])
     prova("[linux] notifica: notify-send (con `--` prima del testo)",
           _run(dati["linux"], "notifica") == [["notify-send", "--", "Plancia", testo_notifica]])
 
@@ -1243,9 +1289,10 @@ def _prove_ripiego_e_strumenti_assenti(prova):
     prova("[windows] senza PowerShell il resto di Plancia continua (doctor e installazione senza eccezioni)",
           not str(_r(vuoto["windows"], "doctor")).startswith("ECCEZIONE")
           and not str(_r(vuoto["windows"], "install_hooks")).startswith("ECCEZIONE"))
-    prova("[mac] senza strumenti in PATH i comandi di sistema sono gli stessi: launchctl, osascript, pbcopy",
+    prova("[mac] senza strumenti in PATH i comandi di sistema sono gli stessi: launchctl, open "
+          "(la notifica la pubblica Plancia.app), osascript",
           _run(vuoto["mac"], "autostart_on")[0][0] == "launchctl"
-          and _run(vuoto["mac"], "notifica")[0][0] == "osascript"
+          and _run(vuoto["mac"], "notifica")[0][0] == "open"
           and _run(vuoto["mac"], "apri")[0][0] == "osascript")
 
     solo = _figlio_lancia("linux", "solo-spd-say")

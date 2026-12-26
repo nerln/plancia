@@ -1019,11 +1019,19 @@ def apri_file(percorso, piatt=None, cerca_fn=None):
 
 def comando_notifica(titolo, testo, piatt=None, cerca_fn=None):
     """L'argv che mostra una notifica di sistema, o None se non si puo' (su
-    Windows e Linux niente notifica e' meglio di un errore)."""
+    Windows e Linux niente notifica e' meglio di un errore).
+
+    Su macOS e' il RIPIEGO, quando Plancia.app non c'e' (vedi `comando_notifica_app`):
+    una notifica di osascript arriva intestata a Script Editor. Titolo e testo
+    passano come argomenti (`on run argv`), mai dentro il sorgente AppleScript:
+    una virgoletta doppia nel testo lo faceva fallire in silenzio."""
     piatt = _p(piatt)
     if piatt == MAC:
-        return ["osascript", "-e",
-                f'display notification "{testo}" with title "{titolo}"']
+        return ["osascript",
+                "-e", "on run argv",
+                "-e", "display notification (item 2 of argv) with title (item 1 of argv)",
+                "-e", "end run",
+                str(titolo), str(testo)]
     if piatt == WINDOWS:
         exe = _powershell(cerca_fn)
         if exe is None:
@@ -1043,6 +1051,15 @@ def comando_notifica(titolo, testo, piatt=None, cerca_fn=None):
     if (cerca_fn or cerca)("notify-send"):
         return ["notify-send", "--", titolo, testo]
     return None
+
+
+def comando_notifica_app(id_notifica):
+    """Su macOS, l'argv che fa pubblicare una notifica a Plancia.app: la notifica
+    arriva col nome e l'icona dell'app, e cliccarla apre Plancia. Il testo non
+    passa nell'indirizzo: sta nel file `<dati>/notifiche/<id>.json` scritto da chi
+    chiama, e l'app lo legge e lo cancella. `-g -j`: l'app resta in secondo piano
+    e, se parte solo per questo, nascosta."""
+    return ["open", "-g", "-j", f"plancia://notifica?id={id_notifica}"]
 
 
 # --------------------------------------------------------------------------

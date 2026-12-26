@@ -73,6 +73,7 @@ struct Radice: View {
             case .social: VistaSocial()
             case .memoria: VistaMemoria()
             case .archivio: VistaArchivio()
+            case .macchina: VistaMacchina()
             }
         }
     }

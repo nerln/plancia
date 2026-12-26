@@ -35,7 +35,7 @@ import Observation
 // MARK: - sezioni e ambiti
 
 enum Sezione: String, CaseIterable, Identifiable, Hashable {
-    case oggi, task, progetti, social, memoria, archivio
+    case oggi, task, progetti, social, memoria, archivio, macchina
 
     var id: String { rawValue }
 
@@ -47,6 +47,7 @@ enum Sezione: String, CaseIterable, Identifiable, Hashable {
         case .social: return "text.bubble"
         case .memoria: return "brain"
         case .archivio: return "archivebox"
+        case .macchina: return "gauge.with.dots.needle.33percent"
         }
     }
 
@@ -58,10 +59,11 @@ enum Sezione: String, CaseIterable, Identifiable, Hashable {
         case .social: return tr("Social", "Social")
         case .memoria: return tr("Memoria", "Memory")
         case .archivio: return tr("Archivio", "Archive")
+        case .macchina: return tr("Macchina", "Machine")
         }
     }
 
-    /// ⌘1 ... ⌘6
+    /// ⌘1 ... ⌘7
     var numero: Int { (Sezione.allCases.firstIndex(of: self) ?? 0) + 1 }
 
     /// Dal nome di una vista della dashboard web o di un URL plancia://.
@@ -73,6 +75,7 @@ enum Sezione: String, CaseIterable, Identifiable, Hashable {
         case "social", "post": return .social
         case "memoria", "memory", "knowledge": return .memoria
         case "archivio", "archive", "sessioni", "sessions", "eventi": return .archivio
+        case "macchina", "machine", "faro", "mac": return .macchina
         default: return nil
         }
     }
@@ -486,6 +489,9 @@ final class Archivio {
                 lavoroElenco(Sessione.self, "/api/sessions", ["limit": "400"]) { self.sessioni = $0 },
                 lavoro("/api/eventi", ["limite": "300"]) { (v: Registro) in self.registro = v },
             ]
+        case .macchina:
+            // la legge la vista stessa da faro, solo mentre e' visibile (Viste/Macchina.swift)
+            return []
         }
     }
 

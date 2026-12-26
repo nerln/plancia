@@ -185,10 +185,19 @@ def _esegui(prova) -> None:
 
         righe = log.read_text("utf-8").splitlines()
         argv = json.loads(next(r for r in righe if r.startswith("ARGV "))[5:])
+        # Jarvis veloce (di serie): nessuno strumento e niente impostazioni ne' MCP, che e'
+        # piu' stretto della sola lettura. Con "jarvis_leggero": false, la lista dei negati.
+        leggero = "--tools" in argv and argv[argv.index("--tools") + 1] == ""
         prova("il modello parte con i pezzi parziali e in sola lettura",
-              "--include-partial-messages" in argv and "--disallowedTools" in argv
-              and "--allowedTools" in argv, str(argv[:12]))
-        if "--disallowedTools" in argv and "--allowedTools" in argv:
+              "--include-partial-messages" in argv
+              and (leggero or ("--disallowedTools" in argv and "--allowedTools" in argv)),
+              str(argv[:12]))
+        if leggero:
+            prova("Jarvis veloce: nessuno strumento, niente impostazioni (quindi niente hook), "
+                  "niente server MCP",
+                  "--setting-sources" in argv and argv[argv.index("--setting-sources") + 1] == ""
+                  and "--strict-mcp-config" in argv, str(argv[:14]))
+        elif "--disallowedTools" in argv and "--allowedTools" in argv:
             i_no, i_si = argv.index("--disallowedTools"), argv.index("--allowedTools")
             negati = argv[i_no + 1:i_si] if i_no < i_si else argv[i_no + 1:]
             ammessi = argv[i_si + 1:i_no] if i_si < i_no else argv[i_si + 1:]
@@ -417,7 +426,9 @@ def _esegui(prova) -> None:
         prova("...e il flusso lo dice", raccolti and raccolti[-1].get("esito", {}).get("tipo") == "interrotto",
               str(raccolti[-1:] if raccolti else raccolti))
         pid = int([r for r in log.read_text("utf-8").splitlines() if r.startswith("PID ")][-1][4:])
-        for _ in range(30):
+        # fino a 10 s: con la macchina carica la chiusura del processo arriva dopo i 3 s di
+        # prima (instabile anche sul codice del 03/10, 2 volte su 3 a load 100)
+        for _ in range(100):
             try:
                 os.kill(pid, 0)
             except OSError:

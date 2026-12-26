@@ -435,7 +435,9 @@ struct VistaOggi: View {
         let r = await archivio.scriviRisposta("POST", l.percorso, corpo: l.corpo)
         switch r {
         case .success(let j):
-            if j["lanciato"]?.testo == "false" {
+            if let c = l.esitoConsegna(j) {
+                esito = Esito(testo: c.testo, errore: c.errore)
+            } else if j["lanciato"]?.testo == "false" {
                 esito = Esito(testo: l.piano.frase, errore: false)   // nel frattempo si e' aperta
             } else if l.corpo["apri"] != nil {
                 esito = Esito(testo: j["riga"]?.testo ?? j["messaggio"]?.testo ?? tr("Avviato", "Started"),

@@ -5,6 +5,8 @@
 //   plancia://open?view=task            apre la finestra su una sezione
 //   plancia://progetto?key=lumen        apre un progetto
 //   plancia://cerca?q=...               scrive nel campo di ricerca
+//   plancia://notifica?id=...           pubblica la notifica lasciata in <dati>/notifiche/<id>.json
+//                                       (riepilogo della mattina), senza aprire finestre
 //   plancia://sync  screenshot  pdf  permessi  jarvis
 // Serve per legarlo a una scorciatoia di sistema o a Raycast.
 
@@ -31,6 +33,7 @@ extension DelegatoApp {
         let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func param(_ n: String) -> String? { q.first(where: { $0.name == n })?.value }
         switch azione {
+        case "notifica": Notifiche.daFile(id: param("id") ?? "")
         case "recap", "riepilogo": riepilogoVocale()
         case "ask", "chiedi":
             let dom = param("q") ?? ""

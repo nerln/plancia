@@ -128,7 +128,7 @@ enum Istantanee {
                 if let n = a.schede.first?.name { a.memoriaScelta = n; scelto = true }
             case .archivio:
                 if let x = a.sessioni.first { a.sessioneScelta = x.identita; scelto = true }
-            case .oggi:
+            case .oggi, .macchina:
                 break
             }
             if scelto {

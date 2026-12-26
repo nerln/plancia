@@ -48,34 +48,17 @@ def run() -> int:
     except Exception:
         return 0
 
-    prompt = (payload.get("prompt") or "").strip()
-    if not prompt or len(prompt) < 12:
-        return 0
-    # Un comando slash è un'istruzione alla macchina, non una frase da capire:
-    # le sue parole non dicono di cosa si sta parlando.
-    if prompt.startswith("/"):
-        return 0
-
+    # Tutta la decisione (quando tacere, quanto dire) sta in plancia.richiamo.per_hook,
+    # dove le prove la raggiungono. `--prova` (plancia misura-hook) non segna niente.
     try:
         from plancia import richiamo
-        trovati = richiamo.richiama(
-            prompt,
-            cwd=payload.get("cwd") or "",
-            session_id=payload.get("session_id") or "",
-            payload=payload,
-        )
-        testo = richiamo.blocco(trovati)
+        uscita = richiamo.per_hook(payload, ricorda="--prova" not in sys.argv)
     except Exception:
         return 0
-
-    if not testo:
+    if not uscita:
         return 0
-    out = {"hookSpecificOutput": {
-        "hookEventName": "UserPromptSubmit",
-        "additionalContext": testo,
-    }}
     try:
-        _scrivi_stdout(json.dumps(out, ensure_ascii=False))
+        _scrivi_stdout(uscita)
     except Exception:
         pass
     return 0

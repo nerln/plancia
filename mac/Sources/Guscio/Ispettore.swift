@@ -57,7 +57,7 @@ struct IspettoreFinestra: ViewModifier {
         case .memoria: return archivio.memoriaScelta.flatMap { archivio.datiMemoria.perNome[$0] } != nil
         case .archivio:
             return c.modoArchivio == .sessioni ? archivio.rigaSessioneScelta() != nil : archivio.rigaEventoScelta() != nil
-        case .oggi, .progetti: return false
+        case .oggi, .progetti, .macchina: return false
         }
     }
 
@@ -68,7 +68,7 @@ struct IspettoreFinestra: ViewModifier {
         case .social: archivio.postScelto = nil
         case .memoria: archivio.memoriaScelta = nil
         case .archivio: archivio.sessioneScelta = nil; c.eventoScelto = nil
-        case .oggi, .progetti: break
+        case .oggi, .progetti, .macchina: break
         }
     }
 }
@@ -100,7 +100,7 @@ struct ContenutoIspettore: View {
                     } else {
                         if let r = archivio.rigaEventoScelta() { DettaglioEventoArch(riga: r) }
                     }
-                case .oggi, .progetti:
+                case .oggi, .progetti, .macchina:
                     EmptyView()
                 }
             }

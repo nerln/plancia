@@ -115,6 +115,76 @@ def _registro_sessioni_claude() -> list:
     return trovati
 
 
+def _socket_vivo(session_id):
+    """Il socket dei messaggi fra sessioni di una sessione Claude aperta
+    (`messagingSocketPath` nel suo `CLAUDE_DIR/sessions/<pid>.json`), o None: voce
+    mancante, processo morto, socket che non c'e'. E' l'indirizzo esatto a cui
+    `consegna_viva` manda il lavoro: due sessioni con lo stesso nome non si confondono."""
+    if not session_id:
+        return None
+    cartella = config.CLAUDE_DIR / "sessions"
+    if not cartella.is_dir():
+        return None
+    for f in cartella.glob("*.json"):
+        try:
+            dati = json.loads(f.read_text("utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(dati, dict) or dati.get("sessionId") != session_id:
+            continue
+        sock = dati.get("messagingSocketPath") or ""
+        if _pid_vivo(f.stem) and sock and os.path.exists(sock):
+            return sock
+    return None
+
+
+# Il messaggio arriva nella sessione aperta attraverso lo strumento SendMessage di Claude
+# Code, l'unica strada supportata per scrivere in una conversazione viva da fuori. La
+# usa un `claude -p` minimo e di passaggio: Haiku, niente impostazioni (niente hook),
+# niente MCP, solo SendMessage. Provato il 27/10/2026: il testo arriva parola per parola
+# nella sessione dell'app in 12-15 s, come messaggio di un'altra sessione.
+_PROMPT_CONSEGNA = (
+    "Use the SendMessage tool exactly once, with to set to \"uds:{sock}\" and message set "
+    "to exactly the text between the markers, copied verbatim, without the markers.\n"
+    "<<<TESTO\n{testo}\nTESTO>>>\n"
+    "Then reply with only the word fatto, or with the error text if it failed.")
+
+
+def consegna_viva(sock, testo, timeout=120) -> tuple:
+    """Manda `testo` alla sessione aperta dietro `sock`. `(True, "")` se il messaggero
+    dice di averlo consegnato, altrimenti `(False, perche')`."""
+    if not sock:
+        return False, "la sessione non ha piu' il suo socket"
+    exe = recap.claude_bin()
+    if not exe:
+        return False, "manca il comando claude"
+    argv = [exe, "-p", "--model", "haiku", "--setting-sources", "", "--strict-mcp-config",
+            "--disable-slash-commands", "--allowedTools=SendMessage"]
+    try:
+        r = subprocess.run(argv, input=_PROMPT_CONSEGNA.format(sock=sock, testo=testo),
+                           capture_output=True, text=True, timeout=timeout,
+                           cwd=str(config.DATA_DIR),
+                           **piattaforma.opzioni_figlio(), **piattaforma.opzioni_utf8())
+    except Exception as e:
+        return False, f"il messaggero non e' partito ({type(e).__name__})"
+    uscita = (r.stdout or "").strip()
+    if r.returncode == 0 and uscita.lower().rstrip(".") == "fatto":
+        return True, ""
+    return False, (uscita or (r.stderr or "").strip() or "nessuna risposta")[:200]
+
+
+def _consegna(p, origine, testo) -> dict:
+    """L'esito di un lavoro per una sessione Claude aperta: consegnato come messaggio, o
+    (se la consegna non riesce) il messaggio da incollare e il perche'."""
+    ok, perche = consegna_viva(_socket_vivo(origine), testo)
+    fuori = {"lanciato": ok, "consegnato": ok, "piano": p, "stato": p["stato"],
+             "continua": "consegna"}
+    if not ok:
+        fuori["motivo"] = "consegna non riuscita: " + perche
+        fuori["messaggio"] = testo
+    return fuori
+
+
 def _claude_vivo(session_id):
     """True/False quando si è potuto stabilire con certezza se la sessione è
     aperta; `None` quando nessuna delle due fonti ha dato una risposta (mai
@@ -516,7 +586,7 @@ def apri(task, conn=None) -> dict:
 #   niente da qui: un secondo processo sullo stesso jsonl la rovinerebbe. Si
 #   torna il messaggio da incollare dentro la sessione.
 
-MODI = ("riprendi", "copia", "nuova", "niente")
+MODI = ("riprendi", "copia", "nuova", "consegna", "niente")
 
 _AVVISI = {
     "riprendi": "Riprende la sessione originale ({sid}) nella sua cartella: "
@@ -525,6 +595,8 @@ _AVVISI = {
              "storia, e quella aperta non riceve niente.",
     "nuova": "Non c'è una sessione da riprendere ({motivo}): parte una sessione "
              "NUOVA, con il contesto scritto a mano.",
+    "consegna": "La sessione {sid} è aperta: il lavoro le arriva come messaggio, nella "
+                "stessa conversazione, senza aprire niente.",
     "niente": "La sessione {sid} è aperta: da qui non la tocco. "
               "Incolla il messaggio direttamente lì.",
     # Codex non ha un modo scriptabile di sapere se un thread e' aperto: "aperta"
@@ -599,7 +671,9 @@ def piano(conn, agente, session_id, cwd="", host="", copia=False, progetto=None)
         modo = "nuova"
         motivo = s["motivo"]
     elif stato_s == "viva" and not copia:
-        modo = "niente"
+        # Claude aperta con il suo socket: il lavoro le arriva come messaggio. Codex
+        # aperto: non c'e' un modo supportato di scrivere nel thread tenuto dall'app.
+        modo = "consegna" if agente == "claude" and _socket_vivo(session_id) else "niente"
         motivo = s["motivo"]
     else:
         modo = "copia" if copia else "riprendi"
@@ -616,7 +690,7 @@ def piano(conn, agente, session_id, cwd="", host="", copia=False, progetto=None)
     chiave = "niente_codex" if (modo == "niente" and agente == "codex") else modo
     return {"modo": modo, "stato": stato_s, "motivo": motivo, "agent": agente,
             "origine": session_id or None,
-            "sessione": session_id if modo in ("riprendi", "copia") else None,
+            "sessione": session_id if modo in ("riprendi", "copia", "consegna") else None,
             "cwd": cwd,
             "avviso": _AVVISI[chiave].format(sid=sid, motivo=motivo)}
 
@@ -659,6 +733,8 @@ def lancia(conn, titolo, dettaglio="", progetto=None, istruzioni="", agente="cla
 
     if anteprima:
         return {"lanciato": False, "anteprima": True, "piano": p}
+    if p["modo"] == "consegna":
+        return _consegna(p, origine, istruzioni or (messaggio(task) if task else "") or titolo)
     if p["modo"] == "niente":
         fuori = {"lanciato": False, "piano": p, "stato": p["stato"], "motivo": p["motivo"]}
         if task:
@@ -709,6 +785,12 @@ def rilancia_run(conn, run_id, scrive=None, lingua="it", anteprima=False,
 
     if anteprima:
         return {"lanciato": False, "anteprima": True, "piano": p}
+    if p["modo"] == "consegna":
+        esito_prec = (r["esito"] or "").strip().replace("\n", " ")[:300]
+        return _consegna(p, origine,
+                         f"Il lancio n. {r['id']} si era chiuso come «{r['stato']}»"
+                         + (f": {esito_prec}" if esito_prec else "")
+                         + ". Riprendi da dove eri arrivato e portalo a termine.")
     if p["modo"] == "niente":
         fuori = {"lanciato": False, "piano": p, "stato": p["stato"], "motivo": p["motivo"]}
         if task:

@@ -329,6 +329,102 @@ def blocco(richiami: list) -> str:
 
 
 # --------------------------------------------------------------------------
+# l'hook UserPromptSubmit: quando tacere e quanto dire
+# --------------------------------------------------------------------------
+
+# Tutto quello che l'hook scrive entra nel contesto della sessione, a ogni turno:
+# l'uscita intera (il JSON, non solo il testo) sta sotto questo tetto in byte.
+TETTO_BYTE_PROMPT = 1500
+
+# I turni che non ha scritto una persona: le consegne dei subagenti e dei lavori in
+# background, i messaggi di un'altra sessione, i promemoria dell'harness. L'hook li
+# riceve come un prompt qualunque (lo stdin non dice chi scrive), ma richiamare
+# memorie li' costa token senza che nessuno le legga.
+_TURNI_NON_UMANI = (
+    "<task-notification>",
+    "another claude session sent a message",
+    "<cross-session-message",
+    "<agent-message",
+    "[subagent hand-back]",
+    "stop hook feedback:",
+    "goal check-in:",
+    "a session-scoped stop hook is now active",
+    "[system notification",
+    "<system-reminder>",
+    "<command-name>",
+    "<local-command-",
+)
+
+
+def turno_non_umano(prompt: str, payload: dict = None) -> bool:
+    """True se questo turno non l'ha scritto una persona (vedi `_TURNI_NON_UMANI`).
+    Se un giorno l'harness passasse l'origine nello stdin (`origin.kind`, come nella
+    trascrizione), vale quella."""
+    p = payload if isinstance(payload, dict) else {}
+    origine = p.get("origin")
+    if isinstance(origine, dict) and origine.get("kind") not in (None, "", "human"):
+        return True
+    if p.get("promptSource") == "system":
+        return True
+    testa = (prompt or "").lstrip()[:200].lower()
+    return any(testa.startswith(m) or m in testa[:80] for m in _TURNI_NON_UMANI)
+
+
+def uscita_hook(richiami: list, tetto: int = TETTO_BYTE_PROMPT) -> str:
+    """Il JSON che l'hook scrive su stdout, sotto `tetto` byte (UTF-8, tutto
+    compreso). Se non ci sta, toglie le memorie dal fondo (sono in ordine di
+    pertinenza); se non ci sta nemmeno la prima, taglia il testo. Stringa vuota se
+    non c'e' niente da dire."""
+    def avvolgi(testo):
+        return json.dumps({"hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": testo,
+        }}, ensure_ascii=False)
+
+    scelti = list(richiami or [])
+    while scelti:
+        uscita = avvolgi(blocco(scelti))
+        if len(uscita.encode("utf-8")) <= tetto:
+            return uscita
+        if len(scelti) == 1:
+            break
+        scelti.pop()
+    if not scelti:
+        return ""
+    testo = blocco(scelti)
+    while testo and len(avvolgi(testo + "\n  …").encode("utf-8")) > tetto:
+        testo = testo[: int(len(testo) * 0.9)].rsplit("\n", 1)[0]
+    return avvolgi(testo + "\n  …") if testo else ""
+
+
+def per_hook(payload: dict, cerca_fn=None, ricorda: bool = True) -> str:
+    """Tutto l'hook UserPromptSubmit: il JSON da scrivere, o "" per tacere.
+
+    Tace su un prompt corto, su un comando slash e su un turno che non ha scritto
+    una persona; altrimenti cerca (`cerca_fn`, di serie `richiama`) e sta sotto
+    `TETTO_BYTE_PROMPT`. `ricorda=False` (il comando `plancia misura-hook`) non segna
+    niente come gia' detto."""
+    payload = payload if isinstance(payload, dict) else {}
+    prompt = (payload.get("prompt") or "").strip()
+    if not prompt or len(prompt) < 12:
+        return ""
+    # Un comando slash è un'istruzione alla macchina, non una frase da capire:
+    # le sue parole non dicono di cosa si sta parlando.
+    if prompt.startswith("/"):
+        return ""
+    if turno_non_umano(prompt, payload):
+        return ""
+    trovati = (cerca_fn or richiama)(
+        prompt,
+        cwd=payload.get("cwd") or "",
+        session_id=payload.get("session_id") or "",
+        payload=payload,
+        ricorda=ricorda,
+    )
+    return uscita_hook(trovati)
+
+
+# --------------------------------------------------------------------------
 # memoria del richiamo: cosa è già stato detto in questa sessione
 # --------------------------------------------------------------------------
 

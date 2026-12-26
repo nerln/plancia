@@ -37,6 +37,7 @@ struct BarraLaterale: View {
     private let gruppi: [(titolo: (String, String), voci: [Sezione])] = [
         (("Lavoro", "Work"), [.oggi, .task, .progetti, .social]),
         (("Sapere", "Knowledge"), [.memoria, .archivio]),
+        (("Questo Mac", "This Mac"), [.macchina]),
     ]
 
     private var barraLegno: some View {

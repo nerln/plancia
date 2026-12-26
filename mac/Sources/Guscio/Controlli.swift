@@ -58,7 +58,7 @@ struct PrimoControllo: View {
             case .social: ControlloSocial()
             case .memoria: ControlloModoMemoria()
             case .archivio: ControlloVistaArchivio()
-            case .oggi: EmptyView()
+            case .oggi, .macchina: EmptyView()
             }
         }
     }

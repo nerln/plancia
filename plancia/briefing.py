@@ -436,3 +436,38 @@ def _togli_briefing_altrui(viste, nomi) -> None:
                 f.unlink()
     except OSError:
         pass
+
+
+# Quello che l'hook SessionStart scrive entra nel contesto di ogni sessione nuova:
+# l'uscita intera (il JSON) sta sotto questo tetto in byte.
+TETTO_BYTE_SESSIONE = 2000
+
+
+def uscita_sessione(testo: str, coda: str = "", tetto: int = TETTO_BYTE_SESSIONE) -> str:
+    """Il JSON dell'hook SessionStart, sotto `tetto` byte (UTF-8, tutto compreso), o ""
+    se non c'e' niente da dire. Si accorcia il briefing riga per riga dal fondo; la
+    `coda` (l'ancoraggio della sessione, "sessione privata") non si tocca: e' la riga
+    che un briefing lungo non deve mangiare."""
+    import json as _json
+
+    def avvolgi(t):
+        return _json.dumps({"hookSpecificOutput": {
+            "hookEventName": "SessionStart",
+            "additionalContext": t,
+        }}, ensure_ascii=False) + "\n"
+
+    testo = (testo or "").strip()
+    if not (testo + coda).strip():
+        return ""
+    if len(avvolgi(testo + coda).encode("utf-8")) <= tetto:
+        return avvolgi(testo + coda)
+    righe = testo.split("\n")
+    while righe and len(avvolgi("\n".join(righe) + "\n…" + coda).encode("utf-8")) > tetto:
+        righe.pop()
+    if righe:
+        return avvolgi("\n".join(righe) + "\n…" + coda)
+    # nemmeno una riga del briefing ci sta accanto alla coda: resta la coda, tagliata
+    coda_corta = coda.strip()
+    while coda_corta and len(avvolgi(coda_corta).encode("utf-8")) > tetto:
+        coda_corta = coda_corta[: int(len(coda_corta) * 0.9)]
+    return avvolgi(coda_corta) if coda_corta else ""

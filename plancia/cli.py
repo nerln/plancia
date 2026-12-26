@@ -211,18 +211,47 @@ def _avvisa_se_muto(info):
 
 
 def cmd_notifica(titolo, testo):
-    """Una notifica di sistema (`piattaforma.comando_notifica`). Dove non si sa
-    farne una, e' silenziosa: niente notifica e' meglio di un errore."""
+    """Una notifica di sistema. Su macOS la pubblica Plancia.app (col suo nome e un
+    pulsante per aprirla); se l'app non c'e', osascript (`piattaforma.comando_notifica`).
+    Dove non si sa farne una, e' silenziosa: niente notifica e' meglio di un errore."""
     import subprocess
     from . import piattaforma
-    testo = testo.replace('"', "'")[:220]
-    argv = piattaforma.comando_notifica(titolo, testo)
+    if piattaforma._p(None) == piattaforma.MAC and _notifica_con_app(titolo, testo):
+        return
+    argv = piattaforma.comando_notifica(titolo, testo[:220])
     if not argv:
         return
     try:
         piattaforma.esegui(argv, capture_output=True, timeout=20, stdin=subprocess.DEVNULL)
     except Exception:
         pass
+
+
+def _notifica_con_app(titolo, testo) -> bool:
+    """Lascia titolo e testo in `<dati>/notifiche/<id>.json` e chiede a Plancia.app di
+    pubblicarli. False se l'app non risponde all'indirizzo plancia:// (non installata):
+    il file si toglie e si ripiega su osascript."""
+    import subprocess
+    import uuid
+    from . import piattaforma
+    cartella = config.DATA_DIR / "notifiche"
+    ident = uuid.uuid4().hex
+    percorso = cartella / f"{ident}.json"
+    try:
+        cartella.mkdir(parents=True, exist_ok=True)
+        percorso.write_text(json.dumps({"titolo": titolo, "testo": testo[:1000]},
+                                       ensure_ascii=False), "utf-8")
+        r = piattaforma.esegui(piattaforma.comando_notifica_app(ident), capture_output=True,
+                               timeout=20, stdin=subprocess.DEVNULL)
+        if r.returncode == 0:
+            return True
+    except Exception:
+        pass
+    try:
+        percorso.unlink()
+    except OSError:
+        pass
+    return False
 
 
 def cmd_ask(args):
@@ -611,6 +640,16 @@ def cmd_eventi(args):
                                       (e.get("dati") or {}).get("agente")) if x)
         print(f"{e['ts'][:19]}  {e['tipo']:<22} {e['titolo'][:46]:<46}  "
               f"{coda:<24}  {e['id']}")
+
+
+def cmd_misura_hook(args):
+    """Quanti byte scrivono gli hook di Plancia nel contesto (plancia/misura_hook.py).
+    Esce con 1 se un evento supera il suo tetto."""
+    from . import misura_hook
+    righe = misura_hook.misura(cwd=args.cwd)
+    print(misura_hook.testo(righe))
+    t = misura_hook.totali(righe)
+    return 1 if any(t[n] > tetto for n, tetto in misura_hook.TETTI.items()) else 0
 
 
 def cmd_riordina(args):
@@ -1270,6 +1309,10 @@ def build_parser():
     pv.add_argument("--carica", action="store_true",
                     help="avvia Kokoro e sintetizza una frase in un file (non la suona)")
     s.set_defaults(func=cmd_voce)
+
+    s = sub.add_parser("misura-hook", help="quanti byte scrivono gli hook di Plancia nel contesto di una sessione")
+    s.add_argument("--cwd", help="la cartella della sessione da simulare (di serie quella corrente)")
+    s.set_defaults(func=cmd_misura_hook)
 
     s = sub.add_parser("riordina", help="propone, applica e annulla il riordino: padri, stati, inglobamenti")
     g = s.add_mutually_exclusive_group(required=True)

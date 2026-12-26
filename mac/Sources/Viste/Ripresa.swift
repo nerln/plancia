@@ -15,19 +15,34 @@ import SwiftUI
 struct PianoRipresa: Equatable {
     let modo: String
     let motivo: String
+    /// La sessione di origine (i primi 8 caratteri) e la cartella in cui il lavoro parte.
+    let origine: String
+    let cartella: String
 
     init?(_ j: JSONValue?) {
         guard let m = j?["modo"]?.testo, !m.isEmpty else { return nil }
         modo = m
         motivo = j?["motivo"]?.testo ?? ""
+        origine = String((j?["origine"]?.testo ?? "").prefix(8))
+        cartella = ((j?["cwd"]?.testo ?? "") as NSString).lastPathComponent
     }
 
     /// Parte davvero qualcosa?
     var parte: Bool { modo != "niente" }
 
-    /// La frase che dice cosa succede, nella lingua dell'app.
+    /// La frase che dice cosa succede e a quale sessione, nella lingua dell'app.
     var frase: String {
+        if modo == "nuova" {
+            return cartella.isEmpty ? cosa : cosa + " " + tr("Cartella: ", "Folder: ") + cartella + "."
+        }
+        return origine.isEmpty ? cosa : cosa + " " + tr("Sessione: ", "Session: ") + origine + "."
+    }
+
+    private var cosa: String {
         switch modo {
+        case "consegna":
+            return tr("La sessione è aperta: il lavoro le arriva come messaggio, nella stessa conversazione.",
+                      "The session is open: the work reaches it as a message, in the same conversation.")
         case "riprendi":
             return tr("Riprende la sessione originale, nella sua cartella.",
                       "Resumes the original session, in its own folder.")
@@ -58,7 +73,23 @@ struct LancioPronto: Identifiable {
 
     /// Il testo della finestra: cosa succede alla sessione, e che il lavoro in background non scrive.
     var testo: String {
-        corpo["apri"] != nil ? piano.frase : piano.frase + " " + tr("In sola lettura.", "Read-only.")
+        // la consegna va alla sessione aperta, che lavora con i suoi permessi
+        corpo["apri"] != nil || piano.modo == "consegna"
+            ? piano.frase : piano.frase + " " + tr("In sola lettura.", "Read-only.")
+    }
+
+    /// L'esito di una consegna alla sessione aperta, o nil se il lancio non era una consegna.
+    /// Se non e' riuscita, il testo da incollare finisce negli appunti.
+    func esitoConsegna(_ j: JSONValue) -> (testo: String, errore: Bool)? {
+        guard j["continua"]?.testo == "consegna" else { return nil }
+        if j["consegnato"]?.testo == "true" {
+            return (tr("Consegnato alla sessione ", "Delivered to session ") + piano.origine + ".", false)
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(j["messaggio"]?.testo ?? "", forType: .string)
+        return (tr("Consegna non riuscita (", "Delivery failed (") + (j["motivo"]?.testo ?? "") +
+                tr("). Il testo è negli appunti: incollalo nella sessione.",
+                   "). The text is on the clipboard: paste it into the session."), true)
     }
 
     /// Un lavoro in background (sola lettura): la finestra dice cosa succede prima di partire.

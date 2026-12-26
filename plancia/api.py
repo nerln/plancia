@@ -1159,6 +1159,15 @@ def serve(port=None, open_browser=False, sync_first=True) -> None:
                     start_sync(False, "caldo")
         threading.Thread(target=ticker, daemon=True).start()
 
+        # Swap alto e orfani: li notifica Plancia.app, una volta per episodio
+        # (plancia/avvisi_macchina.py). Nello stesso processo, nessun demone nuovo;
+        # spenti, come il ticker, con --no-sync.
+        try:
+            from . import avvisi_macchina
+            avvisi_macchina.avvia(cfg)
+        except Exception:
+            pass
+
     httpd = _Server(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}"
     print(f"Plancia in ascolto su {url}")

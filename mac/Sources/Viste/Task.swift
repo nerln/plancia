@@ -331,7 +331,9 @@ struct DettaglioTask: View {
         lavora = false
         switch r {
         case .success(let j):
-            if j["lanciato"]?.testo == "false" {
+            if let c = l.esitoConsegna(j) {
+                if c.errore { errore = c.testo } else { messaggio = c.testo }
+            } else if j["lanciato"]?.testo == "false" {
                 messaggio = l.piano.frase   // nel frattempo la sessione si e' aperta: non e' partito niente
             } else if l.corpo["apri"] != nil {
                 messaggio = j["riga"]?.testo ?? j["messaggio"]?.testo ?? tr("Avviato", "Started")
