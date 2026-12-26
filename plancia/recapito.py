@@ -7,7 +7,8 @@ Nessun modello di mezzo: recapitare non costa niente. Le strade, dalla piu' svel
   alla casella che chi ha chiesto ha indicato, o all'id della sua sessione;
 - gli hook di Plancia: la risposta si mette da parte in `~/.plancia/recapiti/<sessione>`
   e la consegnano `plancia-richiamo` (al prossimo messaggio in quella chat) e
-  `plancia-hook` (quando la chat si riapre);
+  `plancia-hook` (quando la chat si riapre). Resta «in attesa» finche' l'hook non ha
+  scritto davvero la sua uscita: se lo interrompono prima, la risposta torna in attesa;
 - Codex non ha hook: legge le sue risposte con `plancia` azione=pagina op=risposte;
 - se non si sa chi ha chiesto, la pagina offre la frase da copiare.
 
@@ -22,6 +23,8 @@ import json
 import os
 import re
 import subprocess
+import time
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from . import config, piattaforma, store
@@ -133,35 +136,129 @@ def _file(sessione: str):
     return config.DATA_DIR / "recapiti" / f"{sessione}.jsonl"
 
 
-def metti_da_parte(sessione: str, messaggio: str) -> None:
-    f = _file(sessione)
-    f.parent.mkdir(parents=True, exist_ok=True)
-    with open(f, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps({"ts": store.now(), "testo": messaggio}, ensure_ascii=False) + "\n")
+def _accoda(sessione: str, righe: list) -> None:
+    if righe:
+        f = _file(sessione)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with open(f, "a", encoding="utf-8") as fh:
+            fh.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in righe))
+
+
+def _quale(voce: dict) -> str:
+    """Il nome di UNA risposta: il numero della domanda e quando si e' risposto. Con quello
+    si toglie lei sola, e si sa che e' lei a essere stata letta."""
+    return f"{voce['id']}@{voce['risposta_at']}"
+
+
+def metti_da_parte(sessione: str, messaggio: str, quale: str = "") -> None:
+    """`quale` e' il nome della risposta (`_quale`); un ritiro non ne ha."""
+    _accoda(sessione, [{"ts": store.now(), "quale": quale, "testo": messaggio}])
+
+
+def _leggi(f) -> list:
+    righe = []
+    for riga in f.read_text("utf-8").splitlines():
+        try:
+            r = json.loads(riga)
+            righe.append({"ts": r.get("ts"), "quale": r.get("quale") or "", "testo": r["testo"]})
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return righe
+
+
+#: dopo tanti secondi una risposta presa e mai confermata torna in attesa: l'hook che
+#: l'aveva presa e' stato interrotto (ha tre secondi)
+PRESA_MAX = 60
+
+_prese = []   # i file presi da questo processo e non ancora confermati
+
+
+def _prendi(sessione: str):
+    """Prende il file di una sessione spostandolo, cosi' due processi insieme non lo leggono
+    due volte. Torna il percorso nuovo, o None. L'ora della presa sta nel nome."""
+    if not sessione or not _SESSIONE.match(sessione):
+        return None
+    preso = _file(sessione).with_name(
+        f"{sessione}.{int(time.time())}.{uuid.uuid4().hex[:8]}.preso")
+    try:
+        os.replace(_file(sessione), preso)
+    except OSError:
+        return None
+    return preso
+
+
+def prendi(sessione: str) -> str:
+    """Le risposte che aspettano questa sessione, per un hook. Chi le ha scritte davvero
+    nell'uscita chiama `conferma()`; se non ci arriva, `raccogli` le rimette in attesa."""
+    preso = _prendi(sessione)
+    if not preso:
+        return ""
+    _prese.append(preso)
+    return "\n\n".join(r["testo"] for r in _leggi(preso))
+
+
+def conferma() -> None:
+    """Quello che questo processo ha preso e' arrivato. L'hook non apre l'archivio: lascia
+    il segno (`.letto`) e il server segna le voci (`raccogli`)."""
+    while _prese:
+        preso = _prese.pop()
+        try:
+            os.replace(preso, preso.with_suffix(".letto"))
+        except OSError:
+            pass
 
 
 def ritira(sessione: str) -> str:
-    """Le risposte che aspettano questa sessione, una volta sola: il file si sposta prima
-    di leggerlo, cosi' due hook insieme non le consegnano due volte."""
-    if not sessione or not _SESSIONE.match(sessione):
-        return ""
-    f = _file(sessione)
-    preso = f.with_suffix(f".{os.getpid()}.preso")
-    try:
-        os.replace(f, preso)
-    except OSError:
-        return ""
-    pezzi = []
-    try:
-        for riga in preso.read_text("utf-8").splitlines():
-            try:
-                pezzi.append(json.loads(riga)["testo"])
-            except (ValueError, KeyError, TypeError):
-                continue
-        preso.unlink()
-    except OSError:
-        pass
-    return "\n\n".join(pezzi)
+    """Prende e conferma insieme."""
+    testo = prendi(sessione)
+    conferma()
+    return testo
+
+
+def togli(sessione: str, voce: dict) -> bool:
+    """Toglie da dove aspetta la risposta a una domanda sola: le altre per la stessa
+    sessione restano. False se non c'e' piu' (l'ha presa un hook)."""
+    preso = _prendi(sessione)
+    if not preso:
+        return False
+    righe = _leggi(preso)
+    altre = [r for r in righe if r["quale"] != _quale(voce)]
+    _accoda(sessione, altre)
+    preso.unlink()
+    return len(altre) < len(righe)
+
+
+def raccogli(conn) -> int:
+    """Segna consegnate le voci che gli hook hanno confermato, e rimette in attesa quelle
+    prese da un hook che poi non ha finito. Torna quante ne ha segnate."""
+    cartella, segnate = config.DATA_DIR / "recapiti", 0
+    if not cartella.is_dir():
+        return 0
+    for f in sorted(cartella.glob("*.letto")):
+        try:
+            for quale in {r["quale"] for r in _leggi(f)} - {""}:
+                vid, _, quando = quale.partition("@")
+                segnate += conn.execute(
+                    "UPDATE voci SET recapito='consegnata', recapito_at=? "
+                    "WHERE id=? AND risposta_at=? AND recapito='in attesa'",
+                    (store.now(), vid, quando)).rowcount
+            conn.commit()
+            f.unlink()
+        except OSError:
+            continue
+    for f in sorted(cartella.glob("*.preso")):
+        sessione, presa = f.name.split(".")[:2]
+        if not presa.isdigit() or time.time() - int(presa) < PRESA_MAX:
+            continue
+        # due giri insieme: la rimette uno solo
+        mia = f.with_name(f"{sessione}.{int(time.time())}.{uuid.uuid4().hex[:8]}.preso")
+        try:
+            os.replace(f, mia)
+            _accoda(sessione, _leggi(mia))
+            mia.unlink()
+        except OSError:
+            continue
+    return segnate
 
 
 # --------------------------------------------------------------------------
@@ -180,7 +277,7 @@ def _manda_posta(a: str, messaggio: str) -> tuple:
     return True, ""
 
 
-def manda(conn, voce: dict, messaggio: str) -> tuple:
+def manda(conn, voce: dict, messaggio: str, ritiro=False) -> tuple:
     """Manda `messaggio` a chi ha scritto la voce. Torna `(recapito, nota)`:
     "consegnata" (e' nella sua posta), "in attesa" (la prende l'hook, o Codex),
     "da copiare" (non si sa a chi)."""
@@ -195,8 +292,17 @@ def manda(conn, voce: dict, messaggio: str) -> tuple:
             return "consegnata", ""
         if not d["sessione"]:
             return "da copiare", perche
-    metti_da_parte(d["sessione"], messaggio)
+    metti_da_parte(d["sessione"], messaggio, "" if ritiro else _quale(voce))
     return "in attesa", ""
+
+
+def richiama(conn, voce: dict, recapito: str, lang="it") -> None:
+    """Riprende una risposta gia' partita: se la chat non l'ha ancora letta basta toglierla
+    da dove aspetta, altrimenti le si manda il ritiro."""
+    if recapito == "in attesa" and togli(destino(conn, voce)["sessione"], voce):
+        return
+    if recapito in ("consegnata", "in attesa"):
+        manda(conn, voce, testo(voce, lang, ritiro=True), ritiro=True)
 
 
 def fra(secondi: int) -> str:
@@ -220,9 +326,15 @@ def parti(conn, adesso=None, solo=None) -> list:
         if not presa:
             continue
         voce = pagina.voce(conn, r["id"])
+        if voce["stato"] not in pagina.RISPOSTE:
+            continue    # nel frattempo la domanda e' stata annullata o riscritta
         esito, nota = manda(conn, voce, testo(voce, lang))
-        conn.execute("UPDATE voci SET recapito=?, recapito_nota=?, recapito_at=? WHERE id=?",
-                     (esito, nota, store.now(), r["id"]))
+        ancora = conn.execute(
+            "UPDATE voci SET recapito=?, recapito_nota=?, recapito_at=? "
+            "WHERE id=? AND recapito='parte'", (esito, nota, store.now(), r["id"])).rowcount
         conn.commit()
+        if not ancora:
+            # annullata (o riscritta) mentre partiva: la chat l'ha avuta, e va avvisata
+            richiama(conn, voce, esito, lang)
         partite.append(r["id"])
     return partite

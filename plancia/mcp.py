@@ -712,7 +712,7 @@ def call_tool(name: str, args: dict) -> str:
             except Exception:
                 s_ = {}
             if op == "risposte":
-                return _fmt(pagina.risposte(lettura, s_.get("session_id")))
+                return _fmt(pagina.risposte(lettura, s_.get("session_id"), conn))
             if op == "togli":
                 if args.get("id") is None:
                     raise actions.BadInput("serve id")

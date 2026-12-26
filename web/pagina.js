@@ -14,6 +14,7 @@ const PAROLE = {
     dec_0: 'Niente da decidere', dec_0p: 'Le domande dei tuoi agenti arrivano qui, una alla volta.',
     dec_fatte: 'Hai deciso tutto', di: '{i} di {n}', prima: 'Precedente', dopo: 'Successiva',
     chiede: 'chiede {a}', se_si: 'Se dici sì:', conferma: 'Prima di farlo te lo richiede in chat.',
+    con_frase: 'Nel messaggio c’è anche: «{f}»',
     si: 'Sì', no: 'No', cambia: 'Cambia', cosa_cambio: 'Che cosa cambio?', manda: 'Manda', lascia: 'Lascia stare',
     a_subito: 'La risposta arriva subito in «{chat}».', a_subito_: 'La risposta arriva subito nella chat che ha chiesto.',
     a_prossimo: '«{chat}» la legge al prossimo messaggio.', a_prossimo_: 'La chat che ha chiesto la legge al prossimo messaggio.',
@@ -58,6 +59,7 @@ const PAROLE = {
     dec_0: 'Nothing to decide', dec_0p: 'Questions from your agents show up here, one at a time.',
     dec_fatte: 'All decided', di: '{i} of {n}', prima: 'Previous', dopo: 'Next',
     chiede: 'asked by {a}', se_si: 'If you say yes:', conferma: 'It will ask you again in chat before doing it.',
+    con_frase: 'The message also says: “{f}”',
     si: 'Yes', no: 'No', cambia: 'Change it', cosa_cambio: 'What should change?', manda: 'Send', lascia: 'Never mind',
     a_subito: 'The answer reaches “{chat}” right away.', a_subito_: 'The answer reaches the chat that asked right away.',
     a_prossimo: '“{chat}” reads it at its next message.', a_prossimo_: 'The chat that asked reads it at its next message.',
@@ -269,6 +271,7 @@ function carta(v) {
       <h3>${esc(v.domanda)}</h3>
       ${v.perche ? `<p>${esc(v.perche)}</p>` : ''}
       <p><b>${P('se_si')}</b> ${esc(v.se_si)}${v.conferma ? ' ' + P('conferma') : ''}</p>
+      ${v.frase && v.frase !== v.se_si ? `<p>${P('con_frase', { f: esc(v.frase) })}</p>` : ''}
       <p class="p-dove">${dove(v)}${v.progetto_nome ? ' · ' + esc(v.progetto_nome) : ''}</p>
       ${PAG.nota ? `<form class="p-cambia" data-pagform="cambia" data-id="${v.id}">
         <label for="p-nota">${P('cosa_cambio')}</label><textarea id="p-nota" name="nota" maxlength="1000" rows="3"></textarea>
@@ -399,15 +402,23 @@ async function rispondiCarta(id, risposta, nota) {
   const prossima = $('.p-carta .p-tasti button');
   if (prossima) prossima.focus({ preventScroll: true });
   try {
-    const v = await api(`/api/pagina/voce/${id}/risposta`, { method: 'POST', body: { risposta, nota } });
+    const v = await api(`/api/pagina/voce/${id}/risposta`, { method: 'POST', body: { risposta, nota, impronta: prima.impronta } });
     PAG.chiusura[id] = Date.now() + v.finestra * 1000;
     metti(v);
     contoAllaRovescia();
   } catch (e) {
     b.risposte = b.risposte.filter((x) => x.id !== id);
     rimetti(b, prima);
+    // la domanda puo' essere cambiata sotto gli occhi: si rilegge, cosi' si vede quella vera
+    await rileggi().catch(() => {});
     throw e;
   }
+}
+
+async function rileggi() {
+  PAG.dati = await api(indirizzoPagina(PAG.chiave));
+  ridisegna('decisioni');
+  segnaDecisioni(bloccoDi('decisioni').voci.length);
 }
 
 /* Rimette una carta al suo posto e la mostra. */
@@ -458,7 +469,8 @@ const AZIONI_PAG = {
   },
   async riparti(el) {
     el.disabled = true;
-    const r = await api(`/api/pagina/voce/${el.dataset.id}/riparti`, { method: 'POST', body: { lang: UILANG } });
+    const r = await api(`/api/pagina/voce/${el.dataset.id}/riparti`, { method: 'POST', body: { lang: UILANG } })
+      .catch(async (e) => { await rileggi().catch(() => {}); throw e; });
     toast(r.lanciato ? P('ripartita') : (r.motivo || (r.piano || {}).avviso || ''), !r.lanciato, 5000);
     await route();
   },

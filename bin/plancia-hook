@@ -494,7 +494,7 @@ def run():
         # cartella privata riceveva comunque "questa cartella non risulta
         # legata a nessun progetto... se non c'è, creala", e un tool MCP
         # chiamato subito dopo scriveva davvero quella scheda.
-        coda = ""
+        coda = arrivate = ""
         try:
             if not valido or comp_errore:
                 pass
@@ -516,7 +516,7 @@ def run():
                 if "plancia" not in sys.modules:
                     _carica_viste()
                 from plancia import recapito
-                arrivate = recapito.ritira(record["session_id"])
+                arrivate = recapito.prendi(record["session_id"])
                 coda = ("\n\n" + arrivate if arrivate else "") + coda
         except Exception:
             pass
@@ -536,6 +536,8 @@ def run():
             }}, ensure_ascii=False) + "\n" if (text + coda).strip() else ""
         if uscita:
             _scrivi_stdout(uscita)
+            if arrivate:
+                recapito.conferma()   # solo adesso: prima poteva ancora perdersi
 
 
 try:

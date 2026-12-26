@@ -349,7 +349,8 @@ def dentro(prova) -> None:
           and http("GET", "/api/pagina/immagine/999999.png")[0] == 404
           and http("GET", "/api/pagina/immagine/..%2f..%2fconfig.json")[0] == 404)
     d6 = chiedi(8, titolo="Dal browser")
-    c, corpo = http("POST", f"/api/pagina/voce/{d6['id']}/risposta", {"risposta": "si"})
+    c, corpo = http("POST", f"/api/pagina/voce/{d6['id']}/risposta", {
+        "risposta": "si", "impronta": pagina.impronta(d6)})
     for _ in range(100):
         if pagina.voce(conn, d6["id"])["recapito"] == "in attesa":
             break

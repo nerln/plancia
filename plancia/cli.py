@@ -715,7 +715,8 @@ def cmd_pagina(args):
             v.oggetto(pagina.voce, vid, "la voce")
             x = pagina.annulla(v.conn, vid) if azione == "annulla" else pagina.rispondi(
                 v.conn, vid, (args.cosa[1:] or [""])[0], " ".join(args.cosa[2:]), subito=True)
-            print(f"n. {vid}: {x['stato']}" + (f", {x['recapito']}" if x["recapito"] else ""))
+            print(f"n. {vid}: {x['stato']}" + (f", {x['recapito']}" if x["recapito"] else "")
+                  + f" · {x['dati'].get('domanda', '')}")
         elif azione == "esporta":
             print(json.dumps(pagina.esporta(v.lettura, chiave), ensure_ascii=False, indent=2))
         elif azione == "importa":

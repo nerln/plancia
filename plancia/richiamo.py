@@ -23,6 +23,7 @@ Tre regole, e sono tutte regole del tacere:
 import json
 import re
 import sqlite3
+import sys
 import time
 from pathlib import Path
 
@@ -408,7 +409,7 @@ def _arrivate(session_id: str) -> str:
     if not session_id or not (config.DATA_DIR / "recapiti" / f"{session_id}.jsonl").is_file():
         return ""
     from . import recapito
-    return recapito.ritira(session_id)
+    return recapito.prendi(session_id)
 
 
 def per_hook(payload: dict, cerca_fn=None, ricorda: bool = True) -> str:
@@ -421,14 +422,18 @@ def per_hook(payload: dict, cerca_fn=None, ricorda: bool = True) -> str:
 
     Le risposte date sulla pagina a una domanda di questa sessione (plancia/recapito.py)
     passano sempre, anche su un turno corto o non umano: e' la prima occasione buona per
-    consegnarle, e arrivano una volta sola."""
+    consegnarle, e arrivano una volta sola. Quando ce n'e' una le memorie non si cercano:
+    l'hook ha tre secondi, e la risposta non deve perdersi per aspettare una ricerca. Chi
+    ha scritto l'uscita chiama `consegnato()`."""
     payload = payload if isinstance(payload, dict) else {}
     arrivate = _arrivate(payload.get("session_id") or "") if ricorda else ""
+    if arrivate:
+        return uscita_hook([], prima=arrivate)
     prompt = (payload.get("prompt") or "").strip()
     # Un comando slash è un'istruzione alla macchina, non una frase da capire:
     # le sue parole non dicono di cosa si sta parlando.
     if len(prompt) < 12 or prompt.startswith("/") or turno_non_umano(prompt, payload):
-        return uscita_hook([], prima=arrivate)
+        return ""
     trovati = (cerca_fn or richiama)(
         prompt,
         cwd=payload.get("cwd") or "",
@@ -436,7 +441,14 @@ def per_hook(payload: dict, cerca_fn=None, ricorda: bool = True) -> str:
         payload=payload,
         ricorda=ricorda,
     )
-    return uscita_hook(trovati, prima=arrivate)
+    return uscita_hook(trovati)
+
+
+def consegnato() -> None:
+    """L'uscita di `per_hook` e' stata scritta: le risposte che portava sono arrivate."""
+    if "plancia.recapito" in sys.modules:
+        from . import recapito
+        recapito.conferma()
 
 
 # --------------------------------------------------------------------------

@@ -47,6 +47,7 @@ def _sync_worker(full=False, modo="tutto"):
             traceback.print_exc()
         finally:
             SYNC_STATE.update(running=False)
+    _raccogli()
 
 
 def start_sync(full=False, modo="tutto") -> bool:
@@ -517,6 +518,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(data) if data else self._error(404, "progetto inesistente")
             if path == "/api/pagina":
                 lang = recap.lang_or_default(first("lang"))
+                _raccogli()
                 d = pagina.componi(conn, first("p", "oggi"), lang)
                 # tutto in una richiesta: la pagina si disegna una volta sola
                 for b in d["blocchi"]:
@@ -1083,14 +1085,15 @@ class Handler(BaseHTTPRequestHandler):
         if not cosa:
             return self._json(pagina.segna(conn, vid, body.get("stato")))
         if cosa == "risposta":
-            v = pagina.rispondi(conn, vid, body.get("risposta"), body.get("nota") or "")
+            v = pagina.rispondi(conn, vid, body.get("risposta"), body.get("nota") or "",
+                                vista=str(body.get("impronta") or ""))
             # parte quando finisce il tempo per ripensarci; se il server si ferma prima,
             # la manda `recapito.parti` al prossimo avvio
             threading.Timer(recapito.FINESTRA + 0.5, _recapita).start()
         elif cosa == "annulla":
             v = pagina.annulla(conn, vid)
         else:
-            return self._json(_riparti(conn, pagina.voce(conn, vid), lang, vista().lettura, nuovo))
+            return self._json(_riparti(conn, vid, lang, vista().lettura, nuovo))
         return self._json(dict(pagina._pubblica(conn, v, True), finestra=recapito.FINESTRA))
 
     # --- file statici ----------------------------------------------------
@@ -1156,33 +1159,66 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, target.read_bytes(), ctype)
 
 
-def _recapita() -> None:
-    """Manda le risposte che aspettano (vedi recapito.parti). Non solleva: gira in un filo."""
+def _con_archivio(cosa) -> None:
+    """`cosa(conn)` su una connessione sua, senza sollevare."""
     try:
         conn = store.connect()
         try:
-            recapito.parti(conn)
+            cosa(conn)
         finally:
             conn.close()
     except Exception:
         traceback.print_exc()
 
 
-def _riparti(conn, voce, lang, lett, compartimento) -> dict:
+def _recapita() -> None:
+    """Manda le risposte che aspettano (vedi recapito.parti). Gira in un filo."""
+    _con_archivio(recapito.parti)
+
+
+def _raccogli() -> None:
+    """Segna lette le risposte che gli hook hanno consegnato (vedi recapito.raccogli)."""
+    if (config.DATA_DIR / "recapiti").is_dir():
+        _con_archivio(recapito.raccogli)
+
+
+def _riparti(conn, vid, lang, lett, compartimento) -> dict:
     """«Falla ripartire adesso»: la risposta a una chat chiusa diventa un lavoro nella
-    STESSA chat (`riprendi.lancia`). Chiama un modello, e lo sceglie una persona con un
-    pulsante che lo dice."""
-    if not voce or voce["stato"] not in pagina.RISPOSTE or not voce["sessione"]:
+    STESSA chat (`riprendi.lancia`), quella a cui la risposta e' diretta. Chiama un modello,
+    e lo sceglie una persona con un pulsante che lo dice.
+
+    La risposta si toglie da dove aspetta PRIMA di lanciare, cosi' l'hook della chat che
+    riparte non la ridice; se non parte niente torna al suo posto. Le altre risposte per la
+    stessa chat restano, e le consegna quell'hook."""
+    recapito.raccogli(conn)
+    voce = pagina.voce(conn, vid)
+    sessione = recapito.destino(conn, voce)["sessione"] if voce else ""
+    if not voce or voce["stato"] not in pagina.RISPOSTE or not sessione:
         raise actions.BadInput("questa voce non ha una chat da far ripartire")
-    esito = riprendi.lancia(
-        conn, voce["titolo"], istruzioni=recapito.testo(voce, lang),
-        agente=voce["agente"] or "claude", cwd=voce["cwd"] or None, lingua=lang,
-        sessione=voce["sessione"], compartimento=compartimento, lett=lett)
-    if esito.get("lanciato") and voce["recapito"] == "in attesa":
-        # l'ha gia' ricevuta cosi': l'hook non deve ridargliela
-        recapito.ritira(voce["sessione"])
-        conn.execute("UPDATE voci SET recapito='consegnata' WHERE id=?", (voce["id"],))
-        conn.commit()
+    agente, cwd = voce["agente"] or "claude", voce["cwd"]
+    if sessione != voce["sessione"]:
+        sua = lett.execute("SELECT agent, cwd FROM sessions WHERE session_id=?",
+                           (sessione,)).fetchone()
+        if not sua:
+            raise actions.BadInput("la chat a cui va questa risposta non e' nell'archivio: "
+                                   "la trova quando la riapri")
+        agente, cwd = sua["agent"] or "claude", sua["cwd"]
+    # Codex non ha un file: la sua risposta aspetta nell'archivio
+    messa_da_parte = agente != "codex"
+    if voce["recapito"] != "in attesa" or (messa_da_parte and not recapito.togli(sessione, voce)):
+        raise actions.BadInput("la chat ha gia' ricevuto questa risposta")
+    messaggio, lanciato = recapito.testo(voce, lang), False
+    try:
+        esito = riprendi.lancia(
+            conn, voce["titolo"], istruzioni=messaggio, agente=agente, cwd=cwd or None,
+            lingua=lang, sessione=sessione, compartimento=compartimento, lett=lett)
+        lanciato = bool(esito.get("lanciato"))
+    finally:
+        if lanciato:
+            conn.execute("UPDATE voci SET recapito='consegnata' WHERE id=?", (vid,))
+            conn.commit()
+        elif messa_da_parte:
+            recapito.metti_da_parte(sessione, messaggio, recapito._quale(voce))
     return esito
 
 

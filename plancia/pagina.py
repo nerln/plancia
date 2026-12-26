@@ -58,6 +58,7 @@ TIPI = tuple(SCRITTI) + DAI_DATI
 
 STATI = ("aperta", "si", "no", "cambia", "fatta", "tolta")
 RISPOSTE = ("si", "no", "cambia")
+CAMBIATA = "la domanda e' cambiata mentre la leggevi: rileggila, poi rispondi"
 
 MODELLI = {
     "giornata": [
@@ -300,7 +301,8 @@ def scrivi(conn, tipo, titolo="", testo="", pagina="oggi", chiave=None, project_
 
     La chiave (di serie il titolo) dice quando due voci sono la stessa: chi aggiorna una
     decisione non ne crea una seconda. Riscrivere una decisione gia' risposta con la stessa
-    domanda non la riapre; con una domanda o un «se si'» diversi e' un'altra domanda."""
+    domanda non la riapre; con una domanda o un «se si'» diversi e' un'altra domanda. Una
+    decisione e' di chi l'ha chiesta: due chat con lo stesso titolo ne hanno una a testa."""
     tipo = str(tipo or "").strip().lower()
     if tipo not in SCRITTI:
         raise BadInput(f"tipo non valido: {tipo!r}. Si scrive in: {', '.join(SCRITTI)}")
@@ -326,9 +328,14 @@ def scrivi(conn, tipo, titolo="", testo="", pagina="oggi", chiave=None, project_
         scade = "oggi"   # vale per la giornata in cui e' stata scritta
     scade_at = scadenza_voce(scade, ora)
     ts = _utc(ora)
-    vecchia = conn.execute(
+    con_chiave = lambda c: conn.execute(
         "SELECT * FROM voci WHERE pagina=? AND tipo=? AND chiave=? AND compartimento=?",
-        (pagina, tipo, chiave, compartimento)).fetchone()
+        (pagina, tipo, c, compartimento)).fetchone()
+    vecchia = con_chiave(chiave)
+    if tipo == "decisioni" and vecchia and vecchia["sessione"] != (sessione or ""):
+        chiave = "%s-%s" % (chiave[:TETTI["chiave"] - 9],
+                            hashlib.sha256((sessione or "").encode()).hexdigest()[:8])
+        vecchia = con_chiave(chiave)
     valori = {"titolo": titolo, "testo": testo, "dati": json.dumps(dati, ensure_ascii=False),
               "autore": _campo("autore", autore), "agente": agente or "", "cwd": cwd or "",
               "sessione": sessione or "", "rispondi_a": rispondi_a or "",
@@ -387,9 +394,21 @@ def segna(conn, vid, stato) -> dict:
     return voce(conn, vid)
 
 
-def rispondi(conn, vid, risposta, nota="", subito=False) -> dict:
+def impronta(v: dict) -> str:
+    """Che cosa si accetta con un si': la domanda, che cosa succede e a chi arriva."""
+    d = v["dati"]
+    return hashlib.sha256(json.dumps(
+        [d.get("domanda"), d.get("se_si"), d.get("frase"), v["rispondi_a"], v["sessione"]],
+        ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def rispondi(conn, vid, risposta, nota="", subito=False, vista=None) -> dict:
     """Salva la risposta a una decisione. Parte da sola dopo `recapito.FINESTRA` secondi
-    (la manda il server), o subito con `subito` (il comando da terminale, che esce)."""
+    (la manda il server), o subito con `subito` (il comando da terminale, che esce).
+
+    `vista` e' l'`impronta` della carta che si aveva davanti: se intanto chi chiede ha
+    riscritto la domanda, il si' dato a quella di prima non vale per quella nuova."""
+    com_era = conn.execute("SELECT aggiornata_at, dati FROM voci WHERE id=?", (vid,)).fetchone()
     v = voce(conn, vid)
     if not v or v["tipo"] != "decisioni":
         raise BadInput(f"decisione {vid} inesistente")
@@ -400,40 +419,60 @@ def rispondi(conn, vid, risposta, nota="", subito=False) -> dict:
         raise BadInput("che cosa cambio? Serve una nota")
     if v["stato"] != "aperta":
         raise BadInput("a questa hai gia' risposto: annulla la risposta, poi ridalla")
-    conn.execute(
+    if vista is not None and vista != impronta(v):
+        raise BadInput(CAMBIATA)
+    presa = conn.execute(
         "UPDATE voci SET stato=?, nota=?, risposta_at=?, recapito='in partenza', "
-        "recapito_at=?, recapito_nota='' WHERE id=? AND stato='aperta'",
-        (risposta, nota, store.now(), recapito.fra(0 if subito else recapito.FINESTRA), vid))
+        "recapito_at=?, recapito_nota='' WHERE id=? AND stato='aperta' AND aggiornata_at=? "
+        "AND dati=?", (risposta, nota, store.now(),
+                       recapito.fra(0 if subito else recapito.FINESTRA), vid,
+                       *com_era)).rowcount
     conn.commit()
+    if not presa:
+        raise BadInput(CAMBIATA)
     if subito:
         recapito.parti(conn, adesso=recapito.fra(1), solo=vid)
     return voce(conn, vid)
 
 
 def annulla(conn, vid) -> dict:
-    """Riapre una decisione. Se la risposta era gia' partita, manda anche il ritiro."""
-    v = voce(conn, vid)
-    if not v or v["stato"] not in RISPOSTE:
-        raise BadInput("niente da annullare")
-    ferma = conn.execute("UPDATE voci SET recapito='' WHERE id=? AND recapito='in partenza'",
-                         (vid,)).rowcount
-    conn.execute("UPDATE voci SET stato='aperta', nota='', risposta_at=NULL, recapito='', "
-                 "recapito_at=NULL, recapito_nota='' WHERE id=?", (vid,))
-    conn.commit()
-    if not ferma and v["recapito"] in ("consegnata", "in attesa"):
-        from . import recap
-        recapito.manda(conn, v, recapito.testo(v, recap.lang_or_default(), ritiro=True))
-    return voce(conn, vid)
+    """Riapre una decisione. Se la risposta era gia' arrivata, manda anche il ritiro; se sta
+    partendo proprio adesso il ritiro lo manda chi la sta mandando (`recapito.parti`)."""
+    from . import recap
+    recapito.raccogli(conn)
+    for _ in range(5):
+        v = voce(conn, vid)
+        if not v or v["stato"] not in RISPOSTE:
+            raise BadInput("niente da annullare")
+        # vale solo se la risposta e' ancora dove l'ho vista
+        fatta = conn.execute(
+            "UPDATE voci SET stato='aperta', nota='', risposta_at=NULL, recapito='', "
+            "recapito_at=NULL, recapito_nota='' WHERE id=? AND recapito=?",
+            (vid, v["recapito"])).rowcount
+        conn.commit()
+        if fatta:
+            recapito.richiama(conn, v, v["recapito"], recap.lang_or_default())
+            return voce(conn, vid)
+    raise BadInput("la risposta sta partendo: riprova fra un momento")
 
 
-def risposte(conn, sessione) -> list:
-    """Le risposte alle domande di una sessione. Chi le legge le ha ricevute: quelle in
-    attesa (Codex non ha hook) si segnano consegnate."""
+def risposte(conn, sessione, scrivi_su=None) -> list:
+    """Le risposte alle domande di una sessione. Chi le legge le ha ricevute: con
+    `scrivi_su` (la connessione che puo' scrivere) quelle in attesa di questa sessione si
+    segnano consegnate, e l'hook non gliele ridice. Codex non ha hook, le legge solo cosi'.
+    Una risposta che si puo' ancora annullare non si vede."""
     fuori = []
     for r in conn.execute(
             "SELECT * FROM voci WHERE tipo='decisioni' AND sessione=? AND sessione<>'' "
-            "AND stato IN ('si','no','cambia') ORDER BY risposta_at", (sessione,)).fetchall():
+            "AND stato IN ('si','no','cambia') AND recapito<>'in partenza' "
+            "ORDER BY risposta_at", (sessione,)).fetchall():
         v = _riga(r)
+        if scrivi_su is not None and v["recapito"] == "in attesa" \
+                and recapito.destino(conn, v)["sessione"] == sessione:
+            recapito.togli(sessione, v)
+            scrivi_su.execute("UPDATE voci SET recapito='consegnata', recapito_at=? WHERE id=? "
+                              "AND recapito='in attesa'", (store.now(), v["id"]))
+            scrivi_su.commit()
         fuori.append({"id": v["id"], "titolo": v["titolo"], "domanda": v["dati"].get("domanda"),
                       "risposta": v["stato"], "nota": v["nota"], "quando": v["risposta_at"]})
     return fuori
@@ -650,7 +689,8 @@ def _pubblica(conn, v: dict, con_destino=False) -> dict:
              "stato": v["stato"], "ordine": v["ordine"], "progetto": v.get("progetto"),
              "progetto_nome": corto(v.get("progetto_nome")), **d}
     if v["tipo"] == "decisioni":
-        fuori.update(nota=v["nota"], risposta_il=v["risposta_at"], recapito=v["recapito"])
+        fuori.update(nota=v["nota"], risposta_il=v["risposta_at"], recapito=v["recapito"],
+                     impronta=impronta(v))
         if con_destino:
             fuori["destino"] = recapito.destino(conn, v)
     return fuori
@@ -943,8 +983,14 @@ def importa(conn, dati, pagina=None, **chi) -> dict:
         if stato not in STATI:
             raise BadInput(f"stato non valido: {stato}")
         autore = v.pop("autore", "") or chi.get("autore", "")
+        for k in ("sessione", "agente", "cwd", "rispondi_a"):
+            v.pop(k, None)    # un file non dice a chi va una risposta: lo dice la voce che c'e' gia'
+        sua = conn.execute(
+            "SELECT sessione, agente, cwd, rispondi_a FROM voci WHERE pagina=? AND "
+            "tipo='decisioni' AND tipo=? AND chiave=? AND compartimento=?",
+            (chiave, v.get("tipo"), v.get("chiave"), chi.get("compartimento", ""))).fetchone()
         nuova = scrivi(conn, v.pop("tipo", None), pagina=chiave, autore=autore,
-                       **{k: x for k, x in chi.items() if k != "autore"}, **v)
+                       **dict({k: x for k, x in chi.items() if k != "autore"}, **dict(sua or {})), **v)
         if stato != nuova["stato"]:
             conn.execute("UPDATE voci SET stato=?, nota=?, risposta_at=? WHERE id=?",
                          (stato, nota, (risposta_il or store.now()) if stato in RISPOSTE else None,

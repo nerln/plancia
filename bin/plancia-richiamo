@@ -59,6 +59,7 @@ def run() -> int:
         return 0
     try:
         _scrivi_stdout(uscita)
+        richiamo.consegnato()
     except Exception:
         pass
     return 0
