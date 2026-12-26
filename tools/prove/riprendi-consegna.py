@@ -4,20 +4,23 @@ modo "consegna"), attraverso un `claude -p` minimo con il solo SendMessage. Ness
 
 import json
 import os
-import stat
+import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _finti import crea_finto  # noqa: E402
+
 
 def _finto(cartella, risposta):
-    (cartella / "bin").mkdir(exist_ok=True)
-    f = cartella / "bin" / "claude"
-    f.write_text("#!/bin/sh\n"
-                 f"printf '%s\\n' \"$@\" > '{cartella}/argv.txt'\n"
-                 f"cat > '{cartella}/stdin.txt'\n"
-                 f"printf '%s' '{risposta}'\n", "utf-8")
-    f.chmod(f.stat().st_mode | stat.S_IEXEC)
-    return str(f)
+    return crea_finto(cartella / "bin", "claude", f"""
+import sys
+from pathlib import Path
+casa = Path({str(cartella)!r})
+(casa / "argv.txt").write_text("\\n".join(sys.argv[1:]), "utf-8")
+(casa / "stdin.txt").write_bytes(sys.stdin.buffer.read())
+sys.stdout.write({risposta!r})
+""")
 
 
 def esegui(prova):

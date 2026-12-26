@@ -51,7 +51,7 @@ def dentro(prova) -> None:
         """Il sync freddo, e il filo del riepilogo che lancia."""
         ingest.sync(modo="freddo", skip_git=True)
         for t in threading.enumerate():
-            if t is not threading.current_thread() and t.daemon and "lambda" in t.name:
+            if t.name == "plancia-riepilogo":
                 t.join(20)
 
     def tutte_le_strade():

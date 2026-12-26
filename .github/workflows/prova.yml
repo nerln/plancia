@@ -46,7 +46,8 @@ on:
 jobs:
   prova:
     name: collaudo (${{ matrix.os }}, python ${{ matrix.python }})
-    runs-on: ${{ matrix.os }}
+    # Python 3.9 non c'e' per l'Ubuntu di `ubuntu-latest` (26.04 da dicembre 2026): si prova sul 24.04
+    runs-on: ${{ (matrix.os == 'ubuntu-latest' && matrix.python == '3.9') && 'ubuntu-24.04' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:

@@ -1383,7 +1383,7 @@ def sync(full=False, progress=None, skip_git=False, modo="tutto",
         # dev'esserci già
         import threading
         from . import recap as _recap
-        threading.Thread(target=lambda: _recap.prepara(), daemon=True).start()
+        threading.Thread(target=lambda: _recap.prepara(), name="plancia-riepilogo", daemon=True).start()
     return result
 
 
