@@ -11,7 +11,7 @@ extension DelegatoApp {
             button.image?.isTemplate = true
         }
         let menu = NSMenu()
-        menu.addItem(voceMenu("Jarvis  ⌥Spazio", #selector(apriJarvis), "j"))
+        if Conf.jarvisAcceso { menu.addItem(voceMenu("Jarvis  ⌥Spazio", #selector(apriJarvis), "j")) }
         menu.addItem(voceMenu("Riepilogo vocale", #selector(riepilogoVocale), "r"))
         menu.addItem(voceMenu("Chiedi a Plancia", #selector(apriVoce), "d"))
         menu.addItem(NSMenuItem.separator())
@@ -28,7 +28,7 @@ extension DelegatoApp {
         strumenti.submenu = sotto
         menu.addItem(strumenti)
         // Compare solo finche' serve: una voce di menu che non serve piu' e' rumore.
-        if !AscoltoContinuo.stato.micro || !AscoltoContinuo.stato.voce {
+        if Conf.jarvisAcceso, !AscoltoContinuo.stato.micro || !AscoltoContinuo.stato.voce {
             menu.addItem(NSMenuItem.separator())
             menu.addItem(voceMenu("Attiva la voce…", #selector(chiediPermessi), ""))
         }
@@ -49,7 +49,11 @@ extension DelegatoApp {
     }
 
     @objc func apriVoce() { voce.apri() }
-    @objc func apriJarvis() { jarvis.apri() }
+    /// L'unica porta verso il pannello: spento, non lo crea nemmeno.
+    @objc func apriJarvis() {
+        guard Conf.jarvisAcceso else { return Log.write("jarvis e' spento: non si apre") }
+        jarvis.apri()
+    }
     @objc func riepilogoVocale() { voce.apriEriepiloga() }
 
     /// La dashboard web resta come ripiego: la stessa che serve al browser.

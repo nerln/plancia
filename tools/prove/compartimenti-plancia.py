@@ -172,7 +172,8 @@ def _ambiente(base: Path) -> dict:
 
 
 def _scrivi_config(env: dict, extra: dict = None, comp=None) -> None:
-    cfg = {"motore_riepilogo": "template", "contenitori": [env["_CONTENITORE"]]
+    # il codice messo da parte si prova da acceso (di serie e' spento: jarvis-spento.py)
+    cfg = {"jarvis": True, "motore_riepilogo": "template", "contenitori": [env["_CONTENITORE"]]
            if "_CONTENITORE" in env else []}
     if comp is not None:
         cfg["compartimenti"] = comp

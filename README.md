@@ -53,7 +53,7 @@ selection, warm paper for the content. Controls and glass stay the system's.
 ![The memory map in dark](docs/mac-scuro.png)
 
 The sections have their own pictures further down: [Search](#search-inside-what-was-said),
-[Jarvis](#jarvis), [All tasks](#all-tasks) and [Projects](#projects).
+[All tasks](#all-tasks) and [Projects](#projects).
 
 ## What it reads
 
@@ -191,15 +191,14 @@ or Edge and choose Install Plancia. It gets its own window and icon, and it stil
 opens with the server off, showing the last state it saw. Safari on macOS does the
 same with Add to Dock.
 
-What does not exist outside macOS: the native app, its menu bar item, the
-`plancia://` URL actions and the hands-free voice panel. `plancia jarvis "..."`
-from a terminal still works. If a piece is missing on your machine the rest
+What does not exist outside macOS: the native app, its menu bar item
+and the `plancia://` URL actions. If a piece is missing on your machine the rest
 carries on: no notification tool means no notification, and no clipboard tool
 means nothing is copied. With no speech engine, `plancia say`, `plancia voice
-prova`, `plancia recap --speak`, `plancia ask --speak` and `plancia jarvis --speak`
+prova`, `plancia recap --speak` and `plancia ask --speak`
 say so and what to install, the MCP `speak`
 action answers `letto: false` with the reason, and `plancia doctor` reports the
-voice as missing. The dashboard keeps working too: the recap, "Ask" and Jarvis
+voice as missing. The dashboard keeps working too: the recap and "Ask"
 answer with the text and a `voce: null` field plus a `nota_voce` explaining that
 there is no speech engine, and only the playback is skipped ("Listen" shows
 that note instead of a generic error). Outside macOS the voice engine is reported by
@@ -252,10 +251,10 @@ skeuomorphic one with mahogany boards in the sidebar and brass for the selection
 drawn from the app icon. Text size follows ⌘+, ⌘- and ⌘0 (seven steps, 85% to
 125%). Memory has a third mode, Map: every note as a node in a physics graph you
 can drag, with levels 1, 2 and All and a smooth zoom, running off the main thread.
-Plus a menu bar item and the voice panel. It supervises the backend, so there is
+Plus a menu bar item. It supervises the backend, so there is
 nothing to start by hand. On macOS 13 to 15 the 1.1.0
 app is the last one that runs; the dashboard in the browser works everywhere. `plancia://recap`,
-`plancia://jarvis`, `plancia://ask?q=…`, `plancia://open?view=projects` and
+`plancia://ask?q=…`, `plancia://open?view=projects` and
 `plancia://pdf` are
 URL actions you can bind to a system shortcut, Raycast or Shortcuts.
 
@@ -389,7 +388,7 @@ same data goes to Claude Code in headless mode (`claude -p`) for a better told v
 if Claude does not answer, the template takes over.
 
 Two kinds of voice. A local neural one when it answers: Kokoro (not installed by
-default, see Jarvis below), then Pocket, then
+default, see below), then Pocket, then
 [Voicebox](https://github.com/jamiepine/voicebox) if its backend is up, which is how
 you get your own cloned voice. Otherwise the macOS system voices, which are always
 there, need no setup and start instantly. The system voices handle Italian,
@@ -403,6 +402,15 @@ plancia ask "where did I leave the transcription pipeline?" --speak
 plancia daily on 08:45           # every morning, as a notification
 plancia daily on 08:45 --voce    # every morning, out loud
 ```
+
+`plancia voce installa` installs Kokoro: it builds a Python environment under
+`<PLANCIA_HOME>/voce`, tells you it will download about 354 MB of model files, and
+asks before doing it. It runs as one background process of roughly 450 to 700 MB that
+starts with the first sentence and quits after 5 minutes of silence. The voice per
+language is `voce_kokoro` in config.json (defaults: `if_sara` for Italian, `af_heart`
+for English, `ef_dora` for Spanish; `im_nicola` is a male Italian one). `plancia voce
+prova` says which engine would speak and why, without playing anything. Tried on macOS
+only.
 
 Asking a question goes through Claude Code with your Plancia context attached, so
 the answer is grounded in what actually happened, not in a guess.
@@ -424,65 +432,6 @@ or its declared next step when nothing is open, grouped by area, sorted by
 deadline and then by last activity. Five rows show; the rest
 sit behind an "N more". It needs the area map from `plancia riordina` to
 group by anything but a flat list.
-
-## Jarvis
-
-`⌥Space` anywhere opens a glass panel and turns the microphone on. A waveform follows
-your voice while it listens, the answer scrolls in as it arrives, and it starts
-speaking with the first sentence, not when the whole answer is done.
-
-![Jarvis asking for confirmation before it sends an agent](docs/mac-jarvis.png)
-
-Jarvis reads, and proposes. The model behind the panel is read-only: the tools that
-write are denied by name, not just left off a list. Phrases like "note a task", "I
-did that", "archive Atlas", "do it" or "resume task 4" never run on their own. Each
-one becomes a card that says exactly what would happen (which agent, in which
-folder, whether it may edit files, which session it picks up) and nothing happens
-until you press Confirm on the card. Saying "yes" out loud does not confirm. Esc or
-Cancel throw the card away, and so does closing the panel. The only things that
-happen without a card are opening a view and changing how fast it speaks.
-
-The microphone opens only when you ask, with the shortcut or the microphone button,
-and you can see it: an orange dot and "Microphone on" in the panel, next to the
-system's own indicator. Recognition runs on the Mac. If dictation for your language
-is not installed for on-device use, it says so and you type; audio never goes to a
-server. It closes by itself after each sentence and reopens only if you turn on
-"Continuous conversation" in the panel menu. Esc or Stop ends everything at once.
-
-The voice is a neural one when there is one: Kokoro first, then Pocket, then
-Voicebox, all running locally, sentence by sentence, so the second sentence is being
-made while the first plays (the first sentence is cut at its commas, so the sound
-starts sooner). Without one it uses the enhanced or premium voices installed on the
-Mac and says so at the bottom of the panel. It never uses the basic robotic voice:
-with none installed it stays text-only and tells you where to download one.
-
-Kokoro is not installed by default. `plancia voce installa` builds a Python
-environment under `<PLANCIA_HOME>/voce`, tells you it will download about 354 MB of
-model files, and asks before doing it. It then runs as one warm background process of
-roughly 450 to 700 MB (about 1 GB for a moment on a long sentence) that starts when
-Jarvis opens and quits after 5 minutes of silence; if it dies or is too slow, the
-next engine speaks and the panel footer says so. The voice per language is
-`voce_kokoro` in config.json (defaults: `if_sara` for Italian, `af_heart` for
-English, `ef_dora` for Spanish; `im_nicola` is a male Italian one). `plancia voce
-prova` says which engine Jarvis would use and why, without playing anything. Tried on
-macOS only.
-
-The text field at the bottom covers the case where the microphone is unavailable.
-
-```bash
-plancia jarvis "remind me to write the migration note"   # shows the card, asks [y/N]
-```
-
-The terminal and the dashboard (Windows and Linux) use the same rules. There is one
-Jarvis, read-only: the old second one, which kept a model with the write tools open
-and ran what you typed, is gone. `plancia jarvis` prints the card and asks you to
-confirm at the keyboard; without a real terminal (a script, a pipe, another agent
-calling it) it never confirms. On the dashboard the card shows up with Confirm and
-Cancel, and the Relaunch button goes through it too.
-
-Claude Code has had [voice input since March 2026](https://claudefa.st/blog/guide/mechanics/voice-mode):
-you hold the spacebar and dictate. It is input only, and by design there is no
-hands-free mode. This is the other half: it speaks back, and it can act once you confirm.
 
 ## All tasks
 
@@ -520,7 +469,7 @@ folder), and records the outcome. It never opens a new session behind your
 back: if the session is still open somewhere nothing starts and you get the
 message to paste (`--copia` asks for a copy instead), and only when the
 session is really lost does a new one start, said before it does. The same
-goes for the Relaunch and Resume buttons, the MCP tool and Jarvis. If the
+goes for the Relaunch and Resume buttons and the MCP tool. If the
 ChatGPT/Codex desktop app holds a Codex thread open, the run stops and says
 so instead of failing silently. The default is read-only; `--scrive` lets
 the agent write, and that is a choice you make every time. `plancia manda
@@ -702,11 +651,11 @@ shows; it is not a security boundary, same user and same disk.
 The `plancia` command in a terminal works out its compartment the way the MCP
 server does, from `CLAUDE_CODE_SESSION_ID` and the current folder: a command run
 from a session of a named compartment sees that compartment only (board, events,
-runs, briefing, search, sessions, recap, ask, jarvis, export, and the rest), and
+runs, briefing, search, sessions, recap, ask, export, and the rest), and
 a write on another compartment's project or task is refused. A human terminal
 with no session id and a current folder outside every named compartment is the
 default one and sees the default one; inside a named compartment's folder it
-sees that one. The dashboard's voice assistant works from the compartment picked
+sees that one. The dashboard's "Ask" works from the compartment picked
 in the selector, and from a named compartment a free-form question is answered
 with that compartment's data in the prompt, not by the warm process with the
 Plancia tools. A run started from a compartment belongs to it, even when its

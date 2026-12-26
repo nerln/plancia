@@ -411,13 +411,17 @@ struct ProvaJarvis {
         prova("il testo era gia' tutto sullo schermo e la voce ha finito da sola", !m.parla && m.risposta.contains("Seconda frase del giro"))
 
         // Esc mentre parla: la voce tace e non partono altre richieste
+        let primaDiEsc = richiestePocket().count
         m.invia("eco: Terza frase per l'Esc \(sale). Quarta frase per l'Esc \(sale), che non deve mai partire.")
         _ = await attendi(20) { m.parla }
         m.esc()
-        let dopoEsc = richiestePocket().count
         try? await Task.sleep(nanoseconds: 1_500_000_000)
         prova("Esc mentre parla ferma la voce", !m.parla)
-        prova("...e non parte nessuna altra sintesi", richiestePocket().count == dopoEsc, "\(dopoEsc) -> \(richiestePocket().count)")
+        // la terza puo' essere gia' in viaggio quando arriva Esc (parla diventa vero appena la frase
+        // si accoda) e il server la riceve comunque: quella che non deve mai partire e' la quarta
+        let inViaggio = richiestePocket().dropFirst(primaDiEsc).map { $0.1 }
+        prova("...e non parte nessuna altra sintesi", inViaggio.count <= 1 && !inViaggio.contains { $0.contains("Quarta frase") },
+              inViaggio.joined(separator: " | "))
 
         // Kokoro, il primo motore: un lavoratore finto acceso a meta' scrivendo la configurazione
         await voceKokoro(pannello)
@@ -426,7 +430,7 @@ struct ProvaJarvis {
         m.invia("una frase guasto")
         let ripiego = await attendi(25) { !m.elabora && !m.parla && m.voceAvviso != nil && m.voceDescrizione.hasPrefix("Prova") }
         prova("se la sintesi neurale fallisce si passa alla voce di sistema e il pannello lo dice", ripiego,
-              "\(m.voceDescrizione) | \(m.voceAvviso ?? "-")")
+              "\(m.voceDescrizione) | \(m.voceAvviso ?? "-") | elabora \(m.elabora), parla \(m.parla)")
         prova("...l'avviso spiega che la voce neurale non ha risposto", (m.voceAvviso ?? "").contains("non ha risposto"))
     }
 

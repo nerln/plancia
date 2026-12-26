@@ -23,6 +23,8 @@ the chat that asked.
   Summaries switch in Settings.
 - Token counts on the page count each answer once. The totals in Archive still repeat some
   answers and read higher than they should.
+- The voice panel (Jarvis) is off: no shortcut, no menu entry, no microphone. The code is still
+  there, behind `"jarvis": true` in config.json. Without it Option+Space goes back to your other apps.
 - The overview no longer rereads the whole conversation index: on a large archive that took
   tens of seconds at every refresh.
 - The hooks stay silent on turns no person wrote, and stay under a size limit

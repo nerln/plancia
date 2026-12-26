@@ -513,6 +513,7 @@ def _esegui(prova) -> None:
 
         # ------------------------------------------------------------ pronto scalda il lavoratore
         azzera()
+        cfg.imposta(jarvis=True)
         jarvis.scalda = lambda lang: None
         finto_http = _Gestore()
         voice.riproduci = lambda *a, **k: (_ for _ in ()).throw(AssertionError("non si suona"))
@@ -535,8 +536,8 @@ def _esegui(prova) -> None:
         with contextlib.redirect_stdout(out):
             codice = cli.main(["voce", "prova"])
         testo = out.getvalue()
-        prova("`voce prova` dice che Jarvis parlerebbe con Kokoro e perche', e esce 0",
-              codice == 0 and "Jarvis parlerebbe con: Kokoro" in testo and "if_sara" in testo
+        prova("`voce prova` dice che parlerebbe Kokoro e perche', e esce 0",
+              codice == 0 and "La voce neurale sarebbe: Kokoro" in testo and "if_sara" in testo
               and "pronto" in testo, testo)
         prova("...elenca gli altri motori nell'ordine, con il perche' (Pocket, Voicebox non rispondono)",
               testo.index("Kokoro") < testo.index("Pocket") < testo.index("Voicebox")
@@ -548,7 +549,7 @@ def _esegui(prova) -> None:
         with contextlib.redirect_stdout(out):
             codice = cli.main(["voce", "prova"])
         prova("senza Kokoro (e senza altro) `voce prova` lo dice e esce 1",
-              codice == 1 and "non ha una voce neurale" in out.getvalue() and "non installato" in out.getvalue(),
+              codice == 1 and "Nessuna voce neurale" in out.getvalue() and "non installato" in out.getvalue(),
               out.getvalue())
         cfg.imposta(kokoro_python=None)
         out = io.StringIO()
@@ -644,7 +645,7 @@ def _prova_http(prova, T, config):
     porta = _porta_libera()
     (casa / "config.json").write_text(json.dumps({
         "claude_bin": claude, "pocket_url": "http://127.0.0.1:9", "voicebox_url": "http://127.0.0.1:9",
-        "gh_enabled": False}), "utf-8")
+        "jarvis": True, "gh_enabled": False}), "utf-8")
     env = dict(os.environ)
     env["PLANCIA_HOME"] = str(casa)
     _finti.casa_finta(env, casa)

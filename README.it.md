@@ -54,7 +54,7 @@ controlli e il vetro restano quelli di sistema.
 ![La mappa della memoria in scuro](docs/mac-scuro.png)
 
 Le altre sezioni hanno le loro immagini più sotto: [la ricerca](#cercare-dentro-quello-che-è-stato-detto),
-[Jarvis](#jarvis), [Tutti i task](#tutti-i-task) e [Progetti](#progetti).
+[Tutti i task](#tutti-i-task) e [Progetti](#progetti).
 
 ## Cosa raccoglie
 
@@ -191,15 +191,14 @@ Edge e scegli Installa Plancia. Ha la sua finestra e la sua icona, e si apre
 anche con il server spento, con l'ultimo stato che aveva visto. Safari su macOS fa
 lo stesso con Aggiungi al Dock.
 
-Cosa non esiste fuori da macOS: l'app nativa, la sua voce nella barra dei menu, le
-azioni `plancia://` e il pannello vocale a mani libere. `plancia jarvis "..."` da
-terminale funziona comunque. Se sulla tua macchina manca un pezzo il resto va
+Cosa non esiste fuori da macOS: l'app nativa, la sua voce nella barra dei menu e le
+azioni `plancia://`. Se sulla tua macchina manca un pezzo il resto va
 avanti: senza strumento per le notifiche niente notifica, senza strumento per gli
 appunti niente copia. Senza un motore vocale, `plancia say`, `plancia voice prova`
-e `plancia recap --speak`, `plancia ask --speak` e `plancia jarvis --speak` lo dicono e
+e `plancia recap --speak` e `plancia ask --speak` lo dicono e
 dicono cosa installare, l'azione MCP `speak`
 risponde `letto: false` con il motivo e `plancia doctor` segnala la voce come
-mancante. Anche la dashboard continua a funzionare: il riepilogo, "Chiedi" e Jarvis
+mancante. Anche la dashboard continua a funzionare: il riepilogo e "Chiedi"
 rispondono col testo e con un campo `voce: null` più una `nota_voce` che spiega che
 manca il motore vocale, e si salta solo l'ascolto («Ascolta» mostra quella nota invece
 di un errore generico). Fuori da macOS il motore vocale ha il suo nome vero
@@ -252,9 +251,9 @@ sempre) oppure Legno, uno skeuomorfico moderno con tavole di mogano nella barra
 laterale e l'ottone per la selezione, preso dall'icona. La dimensione del testo
 segue ⌘+, ⌘- e ⌘0 (sette passi, da 85% a 125%). Memoria ha un terzo modo, Mappa:
 tutte le note come nodi di un grafo con fisica, da trascinare, coi livelli 1, 2 e
-Tutto e lo zoom a passi, calcolato fuori dal thread principale. Più il pannello
-vocale e la voce nella barra dei menu. Tiene su il backend da sola. Su macOS 13-15 l'ultima app che gira è la 1.1.0; la
-dashboard nel browser funziona ovunque. `plancia://recap`, `plancia://jarvis`, `plancia://ask?q=…`, `plancia://open?view=progetti` e
+Tutto e lo zoom a passi, calcolato fuori dal thread principale. Più la voce
+nella barra dei menu. Tiene su il backend da sola. Su macOS 13-15 l'ultima app che gira è la 1.1.0; la
+dashboard nel browser funziona ovunque. `plancia://recap`, `plancia://ask?q=…`, `plancia://open?view=progetti` e
 `plancia://pdf` sono azioni da legare a una scorciatoia di sistema, a
 Raycast o a Comandi rapidi.
 
@@ -499,7 +498,7 @@ stessi dati vanno a Claude Code in modalità non interattiva (`claude -p`), che 
 racconta meglio; se Claude non risponde si usa il primo.
 
 Due tipi di voce. Una neurale locale quando risponde: Kokoro (non installata di
-serie, vedi Jarvis più sotto), poi Pocket, poi
+serie, vedi più sotto), poi Pocket, poi
 [Voicebox](https://github.com/jamiepine/voicebox) se il suo backend è su, ed è così
 che esce la tua voce clonata. Altrimenti le voci di sistema di macOS, che ci sono
 sempre, non chiedono niente e partono subito. Le voci di sistema reggono italiano,
@@ -513,6 +512,14 @@ plancia ask "dove ero rimasto con la pipeline di trascrizione?" --speak
 plancia daily on 08:45           # ogni mattina, come notifica
 plancia daily on 08:45 --voce    # ogni mattina, letto
 ```
+
+`plancia voce installa` installa Kokoro: crea un ambiente Python in
+`<PLANCIA_HOME>/voce`, ti dice che scaricherà circa 354 MB di modelli e chiede prima
+di farlo. Gira come un solo processo, da circa 450 a 700 MB, che parte con la prima
+frase e si chiude dopo 5 minuti di silenzio. La voce per lingua è `voce_kokoro` in
+config.json (di serie `if_sara` per l'italiano, `af_heart` per l'inglese, `ef_dora` per
+lo spagnolo; `im_nicola` è una voce maschile italiana). `plancia voce prova` dice quale
+motore parlerebbe e perché, senza suonare niente. Provato solo su macOS.
 
 Le domande passano da Claude Code con il contesto di Plancia già allegato, quindi
 la risposta sta su quello che è successo davvero e non su un'ipotesi.
@@ -535,66 +542,6 @@ raggruppate per area, ordinate per scadenza e poi per ultima attività. Ne
 compaiono cinque; il resto sta dietro un "altri N".
 Per raggrupparsi per area invece che restare una lista piatta serve la mappa
 di `plancia riordina`.
-
-## Jarvis
-
-`⌥Spazio` da qualsiasi app apre un pannello di vetro e accende il microfono. Un'onda
-segue la voce mentre ascolta, la risposta scorre man mano che arriva e comincia a
-parlare con la prima frase, non quando la risposta è finita.
-
-![Jarvis che chiede conferma prima di mandare un agente](docs/mac-jarvis.png)
-
-Jarvis legge e propone. Il modello dietro il pannello è in sola lettura: i tool che
-scrivono sono negati per nome, non solo lasciati fuori da un elenco. Frasi come
-"segna un task", "ho fatto", "archivia Atlas", "fallo" o "riprendi il task 4" non
-partono mai da sole. Ognuna diventa una scheda che dice esattamente cosa succede
-(quale agente, in quale cartella, se può modificare file, da quale sessione
-riparte) e non succede niente finché non premi Conferma sulla scheda. Dire "sì" a
-voce non conferma. Esc o Annulla buttano la scheda, e la butta anche chiudere il
-pannello. Le uniche cose che succedono senza scheda sono aprire una vista e cambiare
-la velocità della voce.
-
-Il microfono si apre solo quando lo chiedi, con la scorciatoia o col pulsante del
-microfono, e si vede: un punto arancione e "Microfono acceso" nel pannello, oltre
-all'indicatore del sistema. Il riconoscimento gira sul Mac. Se la dettatura per la
-tua lingua non è installata in locale lo dice e si scrive; l'audio non va mai a un
-server. Si chiude da solo dopo ogni frase e si riapre solo se accendi
-"Conversazione continua" dal menu del pannello. Esc o Ferma spengono tutto insieme.
-
-La voce è neurale quando ce n'è una: prima Kokoro, poi Pocket, poi Voicebox, tutte in
-locale, una frase alla volta, così la seconda si prepara mentre suona la prima (la
-prima frase si taglia alle virgole, così il suono parte prima). Senza, usa le voci
-avanzate o premium installate sul Mac e lo scrive in fondo al pannello. La voce di
-base, quella robotica, non la usa mai: se non ce n'è nessuna installata resta a
-testo e ti dice dove scaricarne una.
-
-Kokoro non è installato di serie. `plancia voce installa` crea un ambiente Python in
-`<PLANCIA_HOME>/voce`, ti dice che scaricherà circa 354 MB di modelli e chiede prima
-di farlo. Poi gira come un solo processo tenuto caldo, da circa 450 a 700 MB (circa
-1 GB per un momento su una frase lunga), che parte quando Jarvis si apre e si chiude
-dopo 5 minuti di silenzio; se muore o è troppo lento parla il motore dopo e il piede
-del pannello lo dice. La voce per lingua è `voce_kokoro` in config.json (di serie
-`if_sara` per l'italiano, `af_heart` per l'inglese, `ef_dora` per lo spagnolo;
-`im_nicola` è una voce maschile italiana). `plancia voce prova` dice quale motore
-userebbe Jarvis e perché, senza suonare niente. Provato solo su macOS.
-
-Il campo di testo in fondo serve quando il microfono non è disponibile.
-
-```bash
-plancia jarvis "ricordami di scrivere la nota di migrazione"   # mostra la scheda e chiede [s/N]
-```
-
-Il terminale e la dashboard (Windows e Linux) seguono le stesse regole. Di Jarvis ce
-n'è uno solo, in sola lettura: il secondo di prima, che teneva un modello con i tool
-di scrittura aperti ed eseguiva quello che scrivevi, non c'è più. `plancia jarvis`
-stampa la scheda e chiede la conferma da tastiera; senza un terminale vero (uno
-script, una pipe, un altro agente che lo lancia) non conferma mai. Nella dashboard la
-scheda compare con Conferma e Annulla, e anche il pulsante Rilancia passa da lì.
-
-Claude Code ha la voce [da marzo 2026](https://claudefa.st/blog/guide/mechanics/voice-mode):
-tieni premuta la barra spaziatrice e detti. È solo dettatura in ingresso, e una
-modalità a mani libere non c'è per scelta. Questa è l'altra metà: risponde, e agisce
-quando confermi.
 
 ## Tutti i task
 
@@ -632,8 +579,8 @@ stesso id, stessa cartella), e ne registra l'esito. Non apre mai una sessione
 nuova di nascosto: se la sessione è ancora aperta da qualche parte non parte
 niente e ti torna il messaggio da incollare (`--copia` ne chiede invece una
 copia), e solo quando la sessione è davvero persa ne parte una nuova, detto
-prima. Vale anche per i pulsanti Rilancia e Riprendi, per il tool MCP e per
-Jarvis. Se l'app ChatGPT/Codex tiene aperto un thread di Codex, il lancio si
+prima. Vale anche per i pulsanti Rilancia e Riprendi, per il tool
+MCP. Se l'app ChatGPT/Codex tiene aperto un thread di Codex, il lancio si
 ferma e lo dice invece di fallire muto. Il modo predefinito è di sola
 lettura; `--scrive` lo lascia scrivere, ed è una scelta che fai ogni volta.
 `plancia manda "rilancia l'ablation" --agente codex --progetto atlas` è il
@@ -817,11 +764,11 @@ mostra Plancia; non e' un confine di sicurezza, stesso utente e stesso disco.
 Il comando `plancia` da terminale capisce il suo compartimento come il server
 MCP, da `CLAUDE_CODE_SESSION_ID` e dalla cartella corrente: un comando lanciato da
 una sessione di un compartimento nominato vede solo quel compartimento (lavagna,
-eventi, lanci, briefing, ricerca, sessioni, riepilogo, domande, jarvis, export e
+eventi, lanci, briefing, ricerca, sessioni, riepilogo, domande, export e
 il resto), e una scrittura su un progetto o un task di un altro compartimento e'
 rifiutata. Un terminale umano senza id di sessione e con la cartella corrente
 fuori da ogni nominato e' il predefinito e vede il predefinito; dentro la cartella
-di un nominato vede quel nominato. L'assistente vocale della dashboard lavora dal
+di un nominato vede quel nominato. "Chiedi" nella dashboard lavora dal
 compartimento scelto nel selettore, e da un nominato una domanda libera si
 risponde con i dati di quel compartimento nel prompt, non con il processo caldo e
 i tool di Plancia. Un lancio partito da un compartimento e' di quel compartimento,

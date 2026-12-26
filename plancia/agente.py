@@ -48,7 +48,7 @@ def chiedi(testo: str, lang: str, timeout=90) -> str:
 
 
 def scalda(lang: str):
-    jarvis.scalda(lang)
+    return jarvis.scalda(lang)
 
 
 def stato() -> dict:

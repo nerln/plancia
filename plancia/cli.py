@@ -301,6 +301,9 @@ def cmd_jarvis(args):
     from . import jarvis, recap, voice
     frase = " ".join(args.frase)
     lang = recap.lang_or_default(args.lang)
+    if not jarvis.acceso():
+        print(jarvis.spento(lang), file=sys.stderr)
+        return 1
     v = _vista()
     try:
         esito = jarvis.esegui(frase, lang, vista=v)
@@ -371,9 +374,9 @@ def cmd_voce(args):
     nomi = {"kokoro": "Kokoro", "pocket": "Pocket", "voicebox": "Voicebox"}
     if spiegato["scelto"]:
         extra = f" (voce {spiegato['voce']}, lingua {lang})" if spiegato["scelto"] == "kokoro" else ""
-        print(f"Jarvis parlerebbe con: {nomi[spiegato['scelto']]}{extra}.")
+        print(f"La voce neurale sarebbe: {nomi[spiegato['scelto']]}{extra}.")
     else:
-        print("Jarvis non ha una voce neurale locale adesso.")
+        print("Nessuna voce neurale locale adesso.")
     for n, r in enumerate(spiegato["righe"], 1):
         print(f"  {n}. {nomi[r['motore']]:<9} {r['esito']:<24} {r['perche']}")
     print(f"  {len(spiegato['righe']) + 1}. Voci di sistema: {spiegato['sistema']}")
@@ -1337,7 +1340,7 @@ def cmd_config(args):
 def build_parser():
     p = argparse.ArgumentParser(prog="plancia", description="Centro di controllo del lavoro con l'IA")
     p.add_argument("--version", action="version", version=f"plancia {__version__}")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="comando")
 
     s = sub.add_parser("serve", help="avvia la dashboard locale")
     s.add_argument("--port", type=int)
@@ -1416,7 +1419,8 @@ def build_parser():
     s.add_argument("--background", action="store_true")
     s.set_defaults(func=cmd_ask)
 
-    s = sub.add_parser("jarvis", help="esegui un comando vocale scritto")
+    # spento di serie (config.json, "jarvis"): senza `help` non compare nell'elenco dei comandi
+    s = sub.add_parser("jarvis")
     s.add_argument("frase", nargs="+")
     s.add_argument("--lang")
     s.add_argument("--speak", action="store_true")
@@ -1434,13 +1438,13 @@ def build_parser():
     s.add_argument("--voce", choices=["auto", "kokoro", "voicebox", "say"])
     s.set_defaults(func=cmd_voice)
 
-    s = sub.add_parser("voce", help="Kokoro, la voce neurale di Jarvis: installa e prova")
+    s = sub.add_parser("voce", help="Kokoro, una voce neurale locale: installa e prova")
     sv = s.add_subparsers(dest="azione", required=True)
     i = sv.add_parser("installa", help="crea l'ambiente Python e scarica i modelli (dice prima "
                                        "quanto scarica e chiede conferma)")
     i.add_argument("--si", action="store_true", help="procede senza chiedere conferma")
     i.add_argument("--python", help="il Python (fra 3.10 e 3.13) con cui creare l'ambiente")
-    pv = sv.add_parser("prova", help="dice quale motore userebbe Jarvis e perche', senza suonare")
+    pv = sv.add_parser("prova", help="dice quale motore neurale parlerebbe e perche', senza suonare")
     pv.add_argument("--lang")
     pv.add_argument("--carica", action="store_true",
                     help="avvia Kokoro e sintetizza una frase in un file (non la suona)")

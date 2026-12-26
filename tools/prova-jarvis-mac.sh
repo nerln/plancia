@@ -23,7 +23,17 @@
 # script, mai quelle vere; launchctl, osascript, claude e gli altri sono programmi finti
 # inerti in testa al PATH. Non tocca la porta vera ne' Voicebox. Vive fuori da
 # tools/prova.py perche' richiede macOS e Xcode; altrove esce 0 dicendo che salta.
+#
+# ATTENZIONE: il pannello si apre DAVVERO sullo schermo di chi sta usando il Mac, per circa due
+# minuti. Il 26/12/2026 e' comparso cosi', in mezzo al lavoro di una persona. Jarvis e' spento di
+# serie: questa prova non fa parte del rilascio e parte solo se chi e' davanti al Mac lo chiede:
+#   PLANCIA_PROVA_FINESTRE=1 ./tools/prova-jarvis-mac.sh
 set -euo pipefail
+
+if [ "${PLANCIA_PROVA_FINESTRE:-}" != "1" ]; then
+  echo "saltato: apre finestre sullo schermo (PLANCIA_PROVA_FINESTRE=1 per farlo lo stesso)"
+  exit 0
+fi
 
 if [ "$(uname)" != "Darwin" ] || ! xcrun --find swiftc >/dev/null 2>&1; then
   echo "saltato: serve macOS con Xcode"
@@ -117,6 +127,7 @@ import json, os, sys
 p, porta, claude, pocket = sys.argv[1], int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
 c = json.load(open(p)) if os.path.exists(p) else {}
 c["port"] = porta
+c["jarvis"] = True
 c["claude_bin"] = claude
 c["pocket_url"] = "http://127.0.0.1:%d" % pocket
 c["voicebox_url"] = "http://127.0.0.1:9"
@@ -170,13 +181,25 @@ righe = open(sys.argv[2], encoding="utf-8").read().splitlines()
 argv = [json.loads(r[5:]) for r in righe if r.startswith("ARGV ")]
 scritture = ["mcp__plancia__plancia_task_add", "mcp__plancia__plancia_task_update",
              "mcp__plancia__plancia_project_update", "mcp__plancia__plancia_manda"]
+def dopo(a, nome):
+    """I valori che seguono un'opzione, fino all'opzione dopo."""
+    fuori = []
+    for x in a[a.index(nome) + 1:]:
+        if x.startswith("--"):
+            break
+        fuori.append(x)
+    return fuori
 def sicuro(a):
-    if "--disallowedTools" not in a or "--allowedTools" not in a:
+    # i tool di scrittura negati per nome, sempre; e poi o l'elenco di quelli ammessi, che non ne
+    # contiene, o (Jarvis veloce) nessuno strumento del tutto: --tools ""
+    if "--disallowedTools" not in a or not all(t in dopo(a, "--disallowedTools") for t in scritture):
         return False
-    i, j = a.index("--disallowedTools"), a.index("--allowedTools")
-    negati = a[i + 1:j] if i < j else a[i + 1:]
-    ammessi = a[j + 1:i] if j < i else a[j + 1:]
-    return all(t in negati for t in scritture) and not any(t in ammessi for t in scritture)
+    if "--allowedTools" in a:
+        return not any(t in dopo(a, "--allowedTools") for t in scritture)
+    return "--tools" in a and dopo(a, "--tools") == [""]
+for a in argv:
+    if not sicuro(a):
+        print("       partito cosi': " + " ".join(x[:60].replace("\n", " ") for x in a)[:600])
 controlla("il modello e' partito in sola lettura (tool di scrittura negati)",
           bool(argv) and all(sicuro(a) for a in argv))
 sys.exit(esito)

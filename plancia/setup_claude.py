@@ -323,27 +323,6 @@ per l'orecchio, non per l'occhio.
 Le lingue sono it, en, es, fr, de, pt. Se non la specifica, vale quella in
 `~/.plancia/config.json`.
 
-## Jarvis
-
-`plancia://jarvis` apre il pannello vocale a mani libere, oppure ⌥Spazio da
-qualsiasi app. Ascolta di continuo, capisce dal silenzio quando ha finito di
-parlare, esegue e risponde a voce. I comandi che riconosce da solo (aprire una
-vista, segnare un task, chiuderlo, rileggere le fonti, il riepilogo) partono
-subito; tutto il resto arriva a Claude Code con i tool `plancia_*` aperti, quindi
-può agire davvero.
-
-Puoi interromperlo mentre parla: basta ricominciare a parlare, il microfono
-resta aperto anche mentre risponde. "Annulla" ferma un lavoro partito, "basta"
-chiude il pannello, "ripeti" ridice l'ultima cosa, "più piano" e "più veloce"
-cambiano la velocità della voce. Quando un lancio finisce te lo dice a voce anche se nel
-frattempo stavi facendo altro.
-
-`plancia jarvis "frase"` fa la stessa cosa da terminale, senza microfono.
-
-Tre strade in ordine: i comandi e le domande sui dati si risolvono in un decimo
-di secondo senza chiamare nessun modello; il resto va a un processo Claude tenuto
-caldo, circa tre secondi. Il riepilogo è precalcolato, quindi è immediato.
-
 ## I due agenti
 
 Plancia legge anche le sessioni di Codex da `~/.codex/sessions` e registra il
@@ -358,7 +337,6 @@ plancia lavagna          # tutto quello che è aperto, di tutti gli agenti
 plancia lanci            # com'è andata
 plancia eventi --dopo <id>
 plancia recap --speak    # riepilogo letto ad alta voce
-plancia jarvis "..."     # un comando vocale scritto
 plancia ask "..." --speak
 plancia daily on 08:45   # riepilogo automatico ogni mattina
 plancia flusso           # da dove arrivano i dati e quanto sono freschi
@@ -505,29 +483,6 @@ the ear, not the eye.
 The languages are it, en, es, fr, de, pt. If the user does not specify one, the
 one in `~/.plancia/config.json` applies.
 
-## Jarvis
-
-`plancia://jarvis` opens the hands-free voice panel, or ⌥Space from any app.
-It listens continuously, tells from the silence when the user has finished
-speaking, acts and answers by voice. The commands it recognizes on its own
-(opening a view, marking a task, closing it, rereading the sources, the
-recap) run right away; everything else reaches Claude Code with the
-`plancia_*` tools open, so it can really act.
-
-You can interrupt it while it speaks: just start talking again, the
-microphone stays open even while it answers. "Cancel" stops a run that
-started, "stop" closes the panel, "repeat" says the last thing again, "slower"
-and "faster" change the voice's speed. When a run finishes it tells the user
-by voice even if they were doing something else in the meantime.
-
-`plancia jarvis "sentence"` does the same thing from the terminal, without a
-microphone.
-
-Three paths, in order: commands and questions about the data are resolved in
-a tenth of a second without calling any model; everything else goes to a
-Claude process kept warm, about three seconds. The recap is precomputed, so
-it is immediate.
-
 ## The two agents
 
 Plancia also reads Codex's sessions from `~/.codex/sessions` and registers
@@ -542,7 +497,6 @@ plancia lavagna          # everything open, across all agents
 plancia lanci            # how it went
 plancia eventi --dopo <id>
 plancia recap --speak    # recap read aloud
-plancia jarvis "..."     # a voice command written out
 plancia ask "..." --speak
 plancia daily on 08:45   # automatic recap every morning
 plancia flusso           # where the data comes from and how fresh it is

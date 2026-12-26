@@ -12,6 +12,9 @@ struct Conf {
     static var dataDir: URL { Casa.dir }
     static var settings: [String: Any] { Casa.config }
     static var port: Int { Casa.porta }
+    /// Jarvis e' spento di serie: niente scorciatoia, niente menu, niente microfono. Lo accende
+    /// solo `"jarvis": true` in config.json (la stessa chiave che guarda il server).
+    static var jarvisAcceso: Bool { settings["jarvis"] as? Bool ?? false }
     /// La lingua dell'interfaccia e della voce: la scelta fatta nelle Impostazioni
     /// se c'e', poi `lingua` di config.json, poi quella del sistema.
     static var lang: String { Lingua.risolvi() }

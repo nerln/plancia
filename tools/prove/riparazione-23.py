@@ -6,7 +6,7 @@
 - Nel repo pubblico nessun nome proprio nei commenti (il copyright e la firma del sito restano).
 - Il web: il titolo umano nella ricerca e nei collegamenti del testo, i nomi dei gruppi del grafo
   non finiscono uno sopra l'altro ne' sopra il titolo del nodo scelto.
-- Il rilascio fa girare anche la prova del web, dell'app Mac e del pannello Jarvis.
+- Il rilascio fa girare anche la prova del web e dell'app Mac.
 """
 
 import re
@@ -109,5 +109,5 @@ def esegui(prova) -> None:
 
     # ---- il rilascio
     r = (RADICE / "tools" / "rilascia.sh").read_text("utf-8")
-    prova("rilascio: i controlli comprendono la prova del web, dell'app Mac e del pannello Jarvis",
-          all(x in r for x in ("tools/prova-front.py", "tools/prova-mac.sh", "tools/prova-jarvis-mac.sh")))
+    prova("rilascio: i controlli comprendono la prova del web e dell'app Mac",
+          all(x in r for x in ("tools/prova-front.py", "tools/prova-mac.sh")))

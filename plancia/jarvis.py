@@ -1195,6 +1195,30 @@ def _dal_comando(comando, arg, testo, lang, lett, conn, tag, compart, d):
 
 
 # --------------------------------------------------------------------------
+# l'interruttore
+# --------------------------------------------------------------------------
+
+SPENTO = {
+    "it": 'Jarvis è spento. Si accende con "jarvis": true in config.json.',
+    "en": 'Jarvis is off. Turn it on with "jarvis": true in config.json.',
+    "es": 'Jarvis está apagado. Se enciende con "jarvis": true en config.json.',
+}
+
+#: Le rotte che servono solo al pannello vocale. `conferma`, `rifiuta` e `ferma` restano:
+#: le usa anche la scheda della dashboard (il pulsante Rilancia di Oggi).
+ROTTE_PANNELLO = ("/api/jarvis/capisci", "/api/jarvis/pronto", "/api/jarvis/voce")
+
+
+def acceso() -> bool:
+    """Il pannello vocale e' spento di serie, e solo un `true` esplicito lo accende."""
+    return config.load_config().get("jarvis") is True
+
+
+def spento(lang) -> str:
+    return SPENTO.get(lang, SPENTO["en"])
+
+
+# --------------------------------------------------------------------------
 # il modello in sola lettura, tenuto caldo
 # --------------------------------------------------------------------------
 
@@ -1382,9 +1406,13 @@ def sessione_lettura(lang) -> SessioneLettura:
         return _sessioni[lang]
 
 
-def scalda(lang):
-    """Avvia il modello in sola lettura prima della prima domanda."""
+def scalda(lang) -> bool:
+    """Avvia il modello in sola lettura prima della prima domanda. Falso, e non parte
+    niente, se Jarvis e' spento."""
+    if not acceso():
+        return False
     threading.Thread(target=sessione_lettura(lang).scalda, daemon=True).start()
+    return True
 
 
 def ferma_tutto():
@@ -1663,6 +1691,9 @@ def rotta(gestore, metodo, percorso, corpo, vista_fn, scelta=None):
     if metodo != "POST":
         return False
     lang = recap.lang_or_default(corpo.get("lang"))
+    if percorso in ROTTE_PANNELLO and not acceso():
+        gestore._json({"errore": spento(lang), "spento": True}, 409)
+        return True
     if percorso == "/api/jarvis/capisci":
         testo = (corpo.get("testo") or "").strip()
         if not testo:

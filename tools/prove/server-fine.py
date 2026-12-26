@@ -387,7 +387,7 @@ def _jarvis(prova, tmp, actions, agente, config, jarvis, mcp, recap, store) -> N
         env["CODEX_HOME"] = str(casa / "codex")
         env["PATH"] = _finti.path_con(tmp / "bin-jarvis")
         env["FINTO_LOG"] = str(tmp / "claude-cli.log")
-        (casa / "config.json").write_text(json.dumps({"claude_bin": finto}), "utf-8")
+        (casa / "config.json").write_text(json.dumps({"claude_bin": finto, "jarvis": True}), "utf-8")
 
         def cli(*args, ingresso=None):
             return subprocess.run([sys.executable, str(RADICE / "bin" / "plancia"), *args],

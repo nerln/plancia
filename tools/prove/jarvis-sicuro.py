@@ -556,6 +556,8 @@ def _prova_http(prova, tmp, finto) -> None:
         # dopo i dati dimostrativi, che riscrivono la configurazione
         conf = json.loads((casa / "config.json").read_text("utf-8")) \
             if (casa / "config.json").exists() else {}
+        # il codice messo da parte si prova da acceso (di serie e' spento: jarvis-spento.py)
+        conf["jarvis"] = True
         conf["claude_bin"] = finto
         # nemmeno una sonda verso le porte vere di Pocket e Voicebox: due porte chiuse
         conf["pocket_url"] = "http://127.0.0.1:9"

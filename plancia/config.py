@@ -91,6 +91,9 @@ DEFAULTS = {
     # una voce che ne contiene una, nel titolo, nel testo o nella cartella, non si
     # mostra, non si esporta e non arriva a nessun modello.
     "parole_escluse": [],
+    # Jarvis, il pannello vocale dell'app Mac: spento. Con false niente scorciatoia, niente
+    # voci di menu, niente microfono, e il server non scalda ne' il modello ne' la voce.
+    "jarvis": False,
 }
 
 

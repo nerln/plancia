@@ -68,8 +68,10 @@ final class DelegatoApp: NSObject, NSApplicationDelegate {
         costruisciMenuBar()
         Notifiche.richiedi()
 
-        Scorciatoia.azione = { [weak self] in self?.apriJarvis() }
-        Scorciatoia.registra()
+        if Conf.jarvisAcceso {
+            Scorciatoia.azione = { [weak self] in self?.apriJarvis() }
+            Scorciatoia.registra()
+        }
 
         // il ciclo di ricarica rallenta quando l'app e' in secondo piano
         Archivio.condiviso.inPrimoPiano = { NSApp.isActive }

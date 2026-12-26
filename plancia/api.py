@@ -874,8 +874,8 @@ class Handler(BaseHTTPRequestHandler):
                     jarvis.rotta(self, method, path, body, vista, scelta):
                 return
             if path == "/api/jarvis/scalda" and method == "POST":
-                agente.scalda(recap.lang_or_default(body.get("lang")))
-                return self._json({"scaldato": True})
+                return self._json({"scaldato": bool(
+                    agente.scalda(recap.lang_or_default(body.get("lang"))))})
             if path == "/api/jarvis" and method == "POST":
                 testo = (body.get("testo") or "").strip()
                 if not testo:

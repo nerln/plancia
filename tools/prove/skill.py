@@ -11,8 +11,8 @@ cui è calcolato all'import) e tutta la cartella dati (`config.DATA_DIR`,
 `QUEUE_DIR`, `CONFIG_FILE`) su una cartella temporanea, come
 `tools/prove/sessione.py` fa per `config.CLAUDE_DIR`. Le due lingue devono
 avere la stessa struttura di sezioni, non solo lo stesso contenuto tradotto a
-metà: stessi identificatori fra backtick sezione per sezione (tranne Jarvis e
-Comandi, dove la stringa d'esempio e i commenti bash sono tradotti) e stesso
+metà: stessi identificatori fra backtick sezione per sezione (tranne Comandi,
+dove i commenti bash sono tradotti) e stesso
 numero di elenchi puntati.
 
 Le prove che controllano l'assenza di un testo (`not in`) sono deboli da
@@ -32,10 +32,10 @@ SEZIONE = re.compile(r"^## (.+)$", re.M)
 BACKTICK = re.compile(r"`([^`\n]+)`")
 BULLET = re.compile(r"^- ", re.M)
 
-# Le due sezioni dove le due lingue divergono di proposito: l'esempio vocale
-# ("frase"/"sentence") e i commenti del blocco Comandi. Indici nell'elenco di
-# SEZIONE, uguale in entrambe le lingue (11 sezioni, stesso ordine).
-SEZIONI_TRADOTTE_A_MANO = (8, 10)  # Jarvis, Comandi
+# La sezione dove le due lingue divergono di proposito: i commenti del blocco
+# Comandi. Indice nell'elenco di SEZIONE, uguale in entrambe le lingue (10 sezioni,
+# stesso ordine).
+SEZIONI_TRADOTTE_A_MANO = (9,)  # Comandi
 
 
 def _sezioni(testo):

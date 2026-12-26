@@ -56,14 +56,18 @@ struct Comandi: Commands {
         }
 
         CommandMenu(tr("Voce", "Voice")) {
-            Button("Jarvis") { DelegatoApp.corrente?.apriJarvis() }
-                .keyboardShortcut("j", modifiers: .command)
+            if Conf.jarvisAcceso {
+                Button("Jarvis") { DelegatoApp.corrente?.apriJarvis() }
+                    .keyboardShortcut("j", modifiers: .command)
+            }
             Button(tr("Riepilogo vocale", "Spoken recap")) { DelegatoApp.corrente?.riepilogoVocale() }
                 .keyboardShortcut("r", modifiers: [.command, .option])
             Button(tr("Chiedi a Plancia", "Ask Plancia")) { DelegatoApp.corrente?.apriVoce() }
                 .keyboardShortcut("d", modifiers: .command)
-            Divider()
-            Button(tr("Attiva la voce…", "Turn on voice…")) { DelegatoApp.corrente?.chiediPermessi() }
+            if Conf.jarvisAcceso {
+                Divider()
+                Button(tr("Attiva la voce…", "Turn on voice…")) { DelegatoApp.corrente?.chiediPermessi() }
+            }
         }
 
         CommandGroup(replacing: .help) {

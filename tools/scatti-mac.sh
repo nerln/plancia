@@ -12,15 +12,14 @@
 # Quelli del web si fanno con tools/scatti.sh.
 #
 # Serve l'app gia' costruita (./mac/build.sh): non la costruisce, perche' una compilazione
-# alla volta e' una scelta di chi lancia. Il pannello Jarvis si fotografa con la prova del
-# pannello (mac/Prove/ProvaPannelloJarvis.swift, modo "scene"): quella si compila qui.
+# alla volta e' una scelta di chi lancia. Apre le finestre dell'app sullo schermo.
 #
 # Dove scrive (tutte facoltative):
 #   PLANCIA_SCATTI_OUT    cartella degli scatti          (default: docs/ del repo)
 #   PLANCIA_SCATTI_SITE   cartella delle copie a 1600 px (default: site/img/ del repo;
 #                         vuota per non farle)
-#   PLANCIA_MAC_LAVORO    cartella di lavoro: archivio finto, PNG grezzi, la prova Jarvis
-#                         compilata (default: $TMPDIR/plancia-scatti-mac)
+#   PLANCIA_MAC_LAVORO    cartella di lavoro: archivio finto, PNG grezzi
+#                         (default: $TMPDIR/plancia-scatti-mac)
 #   PLANCIA_MAC_APP       l'app da fotografare           (default: mac/build/Plancia.app)
 #   PLANCIA_DEMO_PORT     la porta del server finto      (default: 7853)
 #
@@ -33,8 +32,6 @@
 #   mac-ricerca       la Ricerca, con i risultati per tipo
 #   mac-legno         lo stile Legno (Oggi)
 #   mac-scuro         la Mappa in scuro
-#   mac-jarvis        il pannello Jarvis con la scheda di conferma di un agente (scuro: in
-#                     chiaro il vetro, senza uno sfondo dietro, rende un grigio fangoso)
 set -euo pipefail
 
 RADICE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -48,7 +45,6 @@ SITO="${PLANCIA_SCATTI_SITE-$RADICE/site/img}"
 [ "$(uname)" = "Darwin" ] || { echo "serve macOS" >&2; exit 2; }
 [ "$PORTA" != "7773" ] || { echo "la porta 7773 e' quella del server vero: scegline un'altra" >&2; exit 2; }
 [ -x "$APP/Contents/MacOS/Plancia" ] || { echo "manca l'app costruita ($APP): ./mac/build.sh" >&2; exit 1; }
-xcrun --find swiftc >/dev/null 2>&1 || { echo "serve Xcode per la prova del pannello Jarvis" >&2; exit 1; }
 
 # L'archivio vero non si tocca per nessun motivo: la casa finta non puo' essere ~/.plancia.
 VERO="$(cd "${HOME:-/}" 2>/dev/null && pwd -P)/.plancia"
@@ -137,29 +133,8 @@ scatta isola chiaro sistema gruppo
 scatta legno chiaro legno tutto
 scatta scuro scuro sistema tutto
 
-echo "==> pannello Jarvis"
-aspetta_carico
-SORG=()
-while IFS= read -r f; do SORG+=("$f"); done < <(find "$RADICE/mac/Sources/Core" -name '*.swift' | sort)
-SORG+=("$RADICE/mac/Sources/Viste/MemoriaDati.swift" "$RADICE/mac/Sources/Sistema/Conf.swift" \
-       "$RADICE/mac/Sources/Sistema/Cattura.swift")
-while IFS= read -r f; do SORG+=("$f"); done < <(ls "$RADICE"/mac/Sources/Sistema/[Jj]arvis*.swift | sort)
-SORG+=("$RADICE/mac/Prove/ProvaPannelloJarvis.swift")
-LUCCHETTO="${PLANCIA_LUCCHETTO:-/tmp/plancia-swiftc-$(id -u).lock}"
-python3 "$RADICE/mac/lucchetto.py" "$LUCCHETTO" xcrun swiftc -swift-version 5 -parse-as-library -Onone \
-  -target "$(uname -m)-apple-macosx26.0" -o "$LAVORO/prova-jarvis" "${SORG[@]}" 2>&1 | grep -E "error" || true
-[ -x "$LAVORO/prova-jarvis" ] || { echo "compilazione della prova Jarvis fallita" >&2; exit 1; }
-mkdir -p "$LAVORO/png/jarvis"
-PLANCIA_JARVIS_PROVA=1 PLANCIA_JARVIS_PROVA_SENZA_ETICHETTA=1 PLANCIA_PROVA_LINGUA=en \
-  "$LAVORO/prova-jarvis" "$LAVORO/png/jarvis" scuro scene >"$LAVORO/png/jarvis/log.txt" 2>&1 &
-pid=$!; giri=0
-while kill -0 $pid 2>/dev/null && [ $giri -lt 60 ]; do sleep 2; giri=$((giri + 1)); done
-kill -0 $pid 2>/dev/null && { kill $pid 2>/dev/null || true; }
-wait $pid 2>/dev/null || true
-[ -s "$LAVORO/png/jarvis/jarvis-schedaAgente-scuro.png" ] || { echo "manca la scena Jarvis" >&2; exit 1; }
-
 # metti <cartella dei grezzi> <file grezzo> <nome finale>: copia in docs/, e a 1600 px nel sito
-# quelli che il sito mostra (la larghezza si riduce solo se supera 1600: il pannello Jarvis no).
+# quelli che il sito mostra (la larghezza si riduce solo se supera 1600).
 metti() {
   local da="$LAVORO/png/$1/$2" a="$3"
   [ -s "$da" ] || { echo "    manca $da" >&2; exit 1; }
@@ -183,6 +158,5 @@ metti isola memoria-dettaglio-chiaro.png mac-memoria-isola.png
 metti chiaro ricerca-chiaro.png mac-ricerca.png sito
 metti legno oggi-chiaro.png mac-legno.png sito
 metti scuro memoria-scuro.png mac-scuro.png
-metti jarvis jarvis-schedaAgente-scuro.png mac-jarvis.png sito
 
 echo "==> fatto"
