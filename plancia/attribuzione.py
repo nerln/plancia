@@ -20,6 +20,7 @@ import json
 import os
 import re
 import ntpath
+from functools import lru_cache
 
 from . import config
 
@@ -326,15 +327,33 @@ def categoria(cwd: str, interne=None) -> str:
 
 
 def radice_di(percorso: str, radici_ordinate) -> str:
-    """La radice nota più profonda che contiene questo percorso."""
+    """La radice nota più profonda che contiene questo percorso.
+
+    Si sale dal percorso verso l'alto e la prima cartella che è una radice è la più
+    profonda. Prima si confrontava ogni percorso con ogni radice, rinormalizzandole
+    tutte ogni volta: con 230 radici un giro caldo faceva 9 milioni di `normpath`."""
     if not percorso:
         return None
-    normale = _k(percorso)
-    for radice in radici_ordinate:
-        r = _k(radice)
-        if normale == r or normale.startswith(r + os.sep):
-            return radice
-    return None
+    indice = _per_forma(tuple(radici_ordinate), os.path)
+    qui = normale = _k(percorso)
+    while True:
+        sopra = os.path.dirname(qui)
+        # la radice del disco vale solo se il percorso è proprio lei
+        if qui in indice and (sopra != qui or qui == normale):
+            return indice[qui]
+        if sopra == qui:
+            return None
+        qui = sopra
+
+
+@lru_cache(maxsize=16)
+def _per_forma(radici: tuple, _modulo) -> dict:
+    """`{forma che si confronta: radice com'è scritta}`. `_modulo` è `os.path`: sta nella
+    chiave perché le prove di Windows lo sostituiscono con `ntpath`."""
+    indice = {}
+    for r in radici:
+        indice.setdefault(_k(r), r)
+    return indice
 
 
 def _uniche(radici) -> list:
