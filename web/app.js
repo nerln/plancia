@@ -1278,15 +1278,6 @@ const PASSI = [
     prova: { etichetta: { it: "Vedi il riepilogo", en: "See the recap" }, vista: "oggi" },
   },
   {
-    t: { it: "Parlargli: ⌥Spazio", en: "Talking to it: ⌥Space" },
-    c: {
-      it: "Da qualsiasi app, ⌥Spazio apre il pannello vocale. Ascolta di continuo e capisce dal silenzio quando hai finito. Le domande sui tuoi dati rispondono in un decimo di secondo senza chiamare nessun modello; il resto passa da Claude, che ha i tool di Plancia aperti e quindi può fare le cose, non solo dirle.",
-      en: "From any app, ⌥Space opens the voice panel. It listens continuously and works out from the silence when you are done. Questions about your data answer in a tenth of a second with no model involved; everything else goes to Claude, which has Plancia's tools open and can actually do things, not just talk about them.",
-    },
-    prova: { etichetta: { it: "Attiva il microfono", en: "Turn on the microphone" },
-             url: "plancia://permessi" },
-  },
-  {
     t: { it: "Mandare un lavoro a un agente", en: "Dispatching work to an agent" },
     c: {
       it: "Nel cassetto di ogni task c'è un pulsante il cui testo è lo stato: aperta nell'app (copia il comando negli appunti), riprendi in Claude Code o Codex (sessione di prima), oppure avvia da capo. Sotto, In background: un'istruzione e l'interruttore può modificare i file, spento di default, e va scelto ogni volta.",

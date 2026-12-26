@@ -7,7 +7,7 @@ Il codice resta, dietro `"jarvis": true` in config.json. Qui si prova che senza 
 2. `plancia jarvis` lo dice, esce 1 e non fa niente, e non compare nell'elenco dei comandi;
 3. l'app Mac non registra la scorciatoia, non mostra voci di menu, non apre il pannello e non
    chiede il microfono (letto nei sorgenti: compilarla e aprirla qui no);
-4. README, sito e testo della skill non ne parlano;
+4. README, sito, testo della skill e guida della dashboard non ne parlano;
 5. la prova che apre il pannello sullo schermo non fa parte del rilascio e da sola non parte.
 """
 
@@ -124,6 +124,11 @@ def esegui(prova):
     testi.update({"skill it": setup_claude.skill_text("it"), "skill en": setup_claude.skill_text("en")})
     for nome, testo in testi.items():
         prova(f"testi: {nome} non parla di Jarvis", len(testo) > 500 and "jarvis" not in testo.lower())
+    # la guida della dashboard lo raccontava senza nominarlo: si cercano i tasti e il microfono
+    web = "".join((RADICE / "web" / f).read_text("utf-8") for f in ("app.js", "pagina.js", "index.html"))
+    resti = [x for x in ("⌥Spa", "pannello vocale", "voice panel", "plancia://permessi", "plancia://jarvis")
+             if x in web or any(x in t for t in testi.values())]
+    prova("testi: nessuno manda ancora ai tasti, al pannello o al microfono", len(web) > 100000 and not resti, str(resti))
 
     # ---- 5. la prova che apre finestre
     rilascio = (RADICE / "tools" / "rilascia.sh").read_text("utf-8")
