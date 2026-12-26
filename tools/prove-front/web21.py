@@ -2,7 +2,7 @@
 
 La dashboard per Windows, Linux e il browser segue il disegno dell'app Mac 2.0:
 font di sistema, barra laterale senza logo, Impostazioni in un menu, stato nel
-sottotitolo, Oggi a colonna di lettura, Task come tabella con dettaglio,
+sottotitolo, Oggi a pagina centrata, Task come tabella con dettaglio,
 Memoria con elenco e grafo a fisica, ricerca con ambiti e risultati immediati.
 
 Due parti. Le statiche guardano il sorgente. Le dinamiche aprono la pagina per
@@ -98,7 +98,7 @@ _CONTROLLI = [
     "dinamica: nessun errore JavaScript girando le sei viste",
     "dinamica: nessuna vista allarga la pagina in orizzontale, a 1280 e a 390 px",
     "dinamica: 'aggiornato alle' compare una volta sola per vista, nel sottotitolo",
-    "dinamica: Oggi e' una colonna che non si allarga (stessa larghezza a 1280 e a 1800 px, al massimo 720)",
+    "dinamica: Oggi resta centrata e non si allarga oltre 1180 px; due colonne sul largo, una sullo stretto",
     "dinamica: Task e' una tabella e scegliere una riga cambia il dettaglio senza ridisegnare la vista",
     "dinamica: Memoria: il grafo ha un canvas dipinto e tanti nodi quanti sono i fatti",
     "dinamica: trascinare un nodo lo muove (la fisica lo segue)",
@@ -220,7 +220,7 @@ def _dinamica(radice):
 
         JS_PRONTA = ("(function(){var v=document.getElementById('view');"
                      "return {ok: !!v && v.children.length > 0 && !/carico/.test(v.innerText.slice(0,40)) "
-                     "&& (!!v.querySelector('.lettura,[data-lista],.scheda-pagina,.guida,.vuoto,.md') ), "
+                     "&& (!!v.querySelector('.pagina,.lettura,[data-lista],.scheda-pagina,.guida,.vuoto,.md') ), "
                      "sel: !!document.querySelector('#dettaglio') ? (document.querySelector('#dettaglio').innerText.length>0) : true};})()")
 
         viste = ["#/oggi", "#/lavagna", "#/progetti", "#/social", "#/memoria", "#/archivio"]
@@ -258,13 +258,21 @@ def _dinamica(radice):
         ris[_CONTROLLI[4]] = (not overflow, str(overflow))
         ris[_CONTROLLI[5]] = (not aggiornato, str(aggiornato))
 
-        # ---- Oggi: la colonna non si allarga
-        larg = []
-        for w in (1280, 1800):
+        # ---- Oggi: la pagina ha un tetto, sta al centro e cambia colonne con lo spazio
+        misure = []
+        for w in (1800, 2300, 390):
             apri("#/oggi", w, 900)
             _attendi(sock, 202, JS_PRONTA, vista_pronta)
-            larg.append(val("Math.round(document.querySelector('.lettura').getBoundingClientRect().width)"))
-        ris[_CONTROLLI[6]] = (larg[0] == larg[1] and larg[0] is not None and larg[0] <= 720, str(larg))
+            misure.append(val("""(function(){var p=document.querySelector('.pagina'), r=p.getBoundingClientRect(),
+              v=document.getElementById('view').getBoundingClientRect(),
+              c=[].filter.call(p.querySelectorAll('.p-griglia:not(.sola) > .p-col'), function(x){return x.getClientRects().length;});
+              return {w: Math.round(r.width), sx: Math.round(r.left - v.left), dx: Math.round(v.right - r.right),
+                colonne: c.length === 2 && c[1].getBoundingClientRect().left >= c[0].getBoundingClientRect().right ? 2 : 1};})()""") or {})
+        largo, larghissimo, stretto = misure
+        ris[_CONTROLLI[6]] = (largo.get("w") == larghissimo.get("w") and 0 < largo.get("w", 0) <= 1180
+                              and all(abs(m.get("sx", 0) - m.get("dx", 99)) <= 16 for m in misure)
+                              and largo.get("colonne") == 2 and larghissimo.get("colonne") == 2
+                              and stretto.get("colonne") == 1, str(misure))
 
         # ---- Task: tabella e dettaglio
         apri("#/lavagna")
@@ -358,7 +366,7 @@ def _dinamica(radice):
           q.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
           await new Promise(function(r){ setTimeout(r, 400); });
           return {subito: subito, gruppi: gruppi, soloProgetti: soloProgetti, valore: q.value,
-                  tornata: !!document.querySelector('.lettura') && !document.querySelector('.risultati')};
+                  tornata: !!document.querySelector('.pagina') && !document.querySelector('.risultati')};
         })()""", True) or {}
         ris[_CONTROLLI[12]] = (rr.get("subito", 0) > 0 and "Task" in rr.get("gruppi", []) and rr.get("soloProgetti") == ["Progetti"]
                                and rr.get("valore") == "" and rr.get("tornata") is True, repr(rr))

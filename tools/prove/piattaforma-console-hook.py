@@ -1083,9 +1083,8 @@ def _prove_serve_doppio(prova):
 
 def _prove_app_js(prova):
     js = (RADICE / "web" / "app.js").read_text("utf-8")
-    prova("app.js: il riepilogo tiene la nota_voce del server e 'Ascolta' la passa a suona()",
-          "r.notaVoce = d.nota_voce || null" in js
-          and "suona(state.recap && state.recap.audio, state.recap && state.recap.notaVoce)" in js)
+    prova("pagina.js: 'Leggi' passa la nota_voce del server a suona()",
+          "suona(r.url, r.nota_voce)" in (RADICE / "web" / "pagina.js").read_text("utf-8"))
     prova("app.js: si legge senza errori di sintassi (node --check, se c'e' node)",
           _node_check(RADICE / "web" / "app.js"))
 

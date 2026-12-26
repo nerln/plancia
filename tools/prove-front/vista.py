@@ -94,16 +94,18 @@ def _prova_data_act(prova, sorgente):
               nome in ascoltate, str(sorted(ascoltate)))
 
 
-def _prova_task_aperti_non_piu_titolo(prova, sorgente):
+def _prova_task_aperti_non_piu_titolo(prova, sorgente, pagina):
     # La prova rossa del lotto: prima della correzione, il pannello di Oggi
     # ha <h3>${T('Task aperti')}</h3> come titolo (il resto del file può
     # ancora citare "Task aperti" come chiave di traduzione per altri usi,
     # es. il tag sulla card di un progetto: quello non è la vista Oggi).
     prova("il pannello di Oggi non ha più \"Task aperti\" come titolo",
-          "T('Task aperti')" not in sorgente and 'T("Task aperti")' not in sorgente,
+          "T('Task aperti')" not in sorgente and 'T("Task aperti")' not in sorgente
+          and "Task aperti" not in pagina,
           "")
-    prova("il pannello di Oggi ha invece 'prossimi' come titolo",
-          "T('prossimi')" in sorgente, "")
+    # il titolo adesso lo da' la pagina (web/pagina.js), nelle due lingue
+    prova("il blocco di Oggi ha invece un titolo suo, 'da_riprendere', in italiano e in inglese",
+          "P('da_riprendere'), panelloProssimi(" in pagina and pagina.count("da_riprendere: '") == 2, "")
 
 
 def _prova_albero_chiuso_solo_cartelle_viste(prova, sorgente):
@@ -145,29 +147,29 @@ def _prova_classi(prova, sorgente):
           not mancanti, str(mancanti))
 
 
-def _prova_oggi_aspetta_prossimi_prima_di_tornare(prova, sorgente):
+def _prova_oggi_aspetta_prossimi_prima_di_tornare(prova, sorgente, pagina):
     # Punto 7 del lotto: mai un segnaposto "carico..." per il solo pannello.
-    # Statico: si controlla che dentro views.oggi ci sia un await di
-    # /api/prossimi (qualunque esito, try/catch) PRIMA del `return` che
-    # produce l'HTML della vista, non che il pannello aspetti da solo dopo
-    # essere già a video.
-    inizio = sorgente.index("views.oggi = async () => {")
-    fine = sorgente.index("\n};", inizio)
-    corpo = sorgente[inizio:fine]
-    pos_fetch = corpo.find("/api/prossimi")
-    pos_return = corpo.find("\n  return `")
+    # Statico: views.oggi passa da vistaPagina (web/pagina.js), che deve
+    # aspettare /api/prossimi (qualunque esito) PRIMA di disegnare la vista.
+    inizio = pagina.index("async function vistaPagina(")
+    corpo = pagina[inizio:pagina.index("\n}", inizio)]
+    pos_await = corpo.find("await Promise.all(")
+    pos_fetch = corpo.find("/api/prossimi').catch(")
+    pos_return = corpo.find("return disegnaPagina()")
     prova("views.oggi chiama /api/prossimi prima del return (niente 'carico...' di pannello)",
-          pos_fetch != -1 and pos_return != -1 and pos_fetch < pos_return,
-          f"fetch={pos_fetch} return={pos_return}")
+          "views.oggi = (param) => vistaPagina(" in sorgente
+          and -1 < pos_await < pos_fetch < pos_return,
+          f"await={pos_await} fetch={pos_fetch} return={pos_return}")
 
 
 def esegui(prova, radice) -> None:
     sorgente = _leggi(radice)
+    pagina = (radice / "web" / "pagina.js").read_text(encoding="utf-8")
     _prova_chiavi_t(prova, sorgente)
     _prova_data_act(prova, sorgente)
-    _prova_task_aperti_non_piu_titolo(prova, sorgente)
+    _prova_task_aperti_non_piu_titolo(prova, sorgente, pagina)
     _prova_classi(prova, sorgente)
-    _prova_oggi_aspetta_prossimi_prima_di_tornare(prova, sorgente)
+    _prova_oggi_aspetta_prossimi_prima_di_tornare(prova, sorgente, pagina)
     _prova_albero_chiuso_solo_cartelle_viste(prova, sorgente)
 
 

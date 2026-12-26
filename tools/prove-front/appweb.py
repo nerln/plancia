@@ -816,14 +816,21 @@ def _dinamica(radice, chrome):
 
         # 5) chiusa la pagina non resta nessun cliente del worker vecchio:
         # quello nuovo si attiva e cancella la sua cache. Si riapre offline.
+        # Riaperta troppo presto (il computer carico) la pagina torna sotto il worker
+        # vecchio, e il nuovo aspetta la chiusura dopo: si riprova lasciandogli piu' tempo.
         p.chiudi()
         pagine.remove(p)
-        time.sleep(1.0)
-        q = _Pagina(porta_cdp)
-        pagine.append(q)
-        q.cdp("Page.navigate", {"url": url_vista})
-        q.attendi(_JS_PAGINA, lambda v: v.get("view") and v.get("card", 0) > 0, timeout=15)
-        cache3 = q.attendi(_JS_CACHE, lambda v: isinstance(v, dict) and len(v) == 1, timeout=20)
+        for pausa in (1, 4, 9):
+            time.sleep(pausa)
+            q = _Pagina(porta_cdp)
+            pagine.append(q)
+            q.cdp("Page.navigate", {"url": url_vista})
+            q.attendi(_JS_PAGINA, lambda v: v.get("view") and v.get("card", 0) > 0, timeout=15)
+            cache3 = q.attendi(_JS_CACHE, lambda v: isinstance(v, dict) and len(v) == 1, timeout=8)
+            if isinstance(cache3, dict) and len(cache3) == 1 or pausa == 9:
+                break
+            q.chiudi()
+            pagine.remove(q)
         nomi3 = sorted(cache3) if isinstance(cache3, dict) else []
         risultati[_CONTROLLI_DINAMICI[11]] = (
             len(nomi3) == 1 and nomi3[0].endswith("-" + v2), f"v2={v2} cache={nomi3}")

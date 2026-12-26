@@ -27,9 +27,10 @@ Cosa deve restare vero, e perche':
   CFBundleIconName solo dove si copia Assets.car, CFBundleIconFile sempre.
 - La guardia tra build.sh e actool (la versione maggiore letta con sed) funziona su
   un'uscita vera.
-- Il favicon e il marchio accanto al nome (dashboard e sito) sono la resa dell'icona
-  in PNG da 64 px, la stessa nei due punti; site/img/icon.png e' RGB 512x512 senza alfa
-  e ha i colori dell'icona; il marchio ha abbastanza stacco dal fondo dei due temi.
+- Il favicon (dashboard e sito) e' la resa dell'icona in PNG da 64 px, la stessa nei
+  due punti; il marchio accanto al nome sul sito e' img/icon-96.webp, con gli stessi
+  colori; site/img/icon.png e' RGB 512x512 senza alfa; il marchio ha abbastanza stacco
+  dal fondo dei due temi.
 """
 
 import base64
@@ -430,8 +431,8 @@ def esegui(prova, radice):
 
     # ------------------------------------------------------------ favicon e marchio
     payload_favicon = {}
-    for relativo, classe, foglio, tema_chiaro in (("web/index.html", None, "web/style.css", True),
-                                                  ("site/index.html", "bussola", "site/style.css", False)):
+    for relativo, classe, foglio in (("web/index.html", None, "web/style.css"),
+                                                  ("site/index.html", "marchio", "site/style.css")):
         pagina = _leggi(radice, relativo)
         fav = _png_da_pagina(pagina, r'<link rel="icon" href="data:image/png;base64,([A-Za-z0-9+/=]+)">')
         testa_fav = _ihdr(fav[:26]) if fav else None
@@ -444,24 +445,32 @@ def esegui(prova, radice):
                   'brand-mark' not in pagina and 'class="brand"' not in pagina and '<b>Plancia</b>' not in pagina)
             payload_favicon[relativo] = fav
             continue
-        marchio = re.search(r'<img class="%s" src="data:image/png;base64,([A-Za-z0-9+/=]+)"([^>]*)>' % classe, pagina)
-        mb = base64.b64decode(marchio.group(1)) if marchio else None
-        prova(f"{relativo}: il marchio accanto al nome (.{classe}) è un <img> con la stessa PNG del favicon",
-              fav is not None and mb == fav and ' alt=""' in marchio.group(2)
-              and re.search(r'width="\d+"', marchio.group(2)) is not None
-              and re.search(r'height="\d+"', marchio.group(2)) is not None)
+        marchio = re.search(r'<a class="%s"[^>]*><img src="img/icon-96\.webp"([^>]*)>' % classe, pagina)
+        attr = marchio.group(1) if marchio else ""
+        webp = radice / "site" / "img" / "icon-96.webp"
+        prova(f"{relativo}: il marchio accanto al nome (.{classe}) è un <img> con l'icona (img/icon-96.webp)",
+              marchio is not None and webp.is_file() and ' alt=""' in attr)
         prova(f"{relativo}: non restano SVG del segno di prima (né favicon svg né <svg> del marchio)",
               "data:image/svg" not in pagina and not re.search(r'<svg[^>]*class="%s"' % classe, pagina))
         payload_favicon[relativo] = fav
 
         stile = _senza_commenti(_leggi(radice, foglio))
-        m_css = re.search(r"(?<![\w-])\.%s\s*\{([^}]*)\}" % classe, stile)
-        dim = re.search(r"width:\s*(\d+)px;\s*height:\s*(\d+)px", m_css.group(1)) if m_css else None
-        prova(f"{foglio}: .{classe} ha larghezza e altezza fisse, uguali, e nessuna regola per pezzi SVG",
+        dim = re.search(r'width="(\d+)" height="(\d+)"', attr)
+        prova(f"{relativo}: il marchio ha larghezza e altezza fisse, uguali, e nessuna regola per pezzi SVG",
               dim is not None and dim.group(1) == dim.group(2)
               and not re.search(r"\.(?:scafo|vetri)\b", stile)
               and "--marchio-" not in stile and "--crema" not in stile,
               str(dim.groups() if dim else None))
+
+        def media(im):
+            box = (im.width // 4, im.height // 4, im.width * 3 // 4, im.height * 3 // 4)
+            return im.crop(box).convert("RGB").resize((1, 1), Image.BOX).getpixel((0, 0))
+        if Image is not None and fav and webp.is_file():
+            a, b = media(Image.open(webp)), media(Image.open(io.BytesIO(fav)))
+            prova(f"{relativo}: il marchio ha i colori del favicon (differenza sotto 14)",
+                  max(abs(x - y) for x, y in zip(a, b)) < 14, f"marchio={a} favicon={b}")
+        else:
+            salta(f"{relativo}: il marchio ha i colori del favicon", "manca Pillow", cond=webp.is_file())
 
         # stacco dal fondo: il bordo del riquadro (media dei pixel del perimetro, opachi)
         # deve avere contrasto almeno 1,4 con lo sfondo del tema, o il marchio si perde.
@@ -471,9 +480,9 @@ def esegui(prova, radice):
                      if (x in (4, 59) or y in (4, 59)) and 4 <= x <= 59 and 4 <= y <= 59]
             bordo = [p for p in bordo if p[3] > 200]
             medio = "".join("%02x" % round(sum(p[c] for p in bordo) / len(bordo)) for c in range(3)) if bordo else None
-            fondi = [_colore_variabile(_blocco_css(_leggi(radice, foglio), ":root"), "ink-0")]
-            if tema_chiaro:
-                fondi.append(_colore_variabile(_blocco_css(_leggi(radice, foglio), 'html[data-resolved="light"] {'), "ink-0"))
+            css = _leggi(radice, foglio)
+            fondi = [_colore_variabile(_blocco_css(css, ":root"), "bg"),
+                     _colore_variabile(_blocco_css(css, "@media (prefers-color-scheme: dark)"), "bg")]
             contrasti = [round(_contrasto(medio, f), 2) if medio and f else None for f in fondi]
             prova(f"{relativo}: il marchio stacca dal fondo di ogni tema (contrasto del bordo almeno 1,4)",
                   all(c is not None and c >= 1.4 for c in contrasti), f"bordo={medio} contrasti={contrasti}")

@@ -658,9 +658,9 @@ def _prova_proposta_manda_apre_drawer(prova, sorgente):
     if inizio_h == -1:
         prova("il ramo name === 'proposta' del listener dei click esiste ancora", False, "")
         return
-    fine_h = sorgente.find("} else if (name === 'recap-gen')", inizio_h)
+    fine_h = sorgente.find("} else if (name === 'chiedi-veloce')", inizio_h)
     if fine_h == -1:
-        prova("il ramo name === 'recap-gen' che segue esiste ancora", False, "")
+        prova("il ramo name === 'chiedi-veloce' che segue esiste ancora", False, "")
         return
     corpo_h = sorgente[inizio_h:fine_h]
     prova("il click su una proposta 'manda' apre il drawer (apriRiprendi), "

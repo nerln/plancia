@@ -139,9 +139,14 @@ def _prova_dashboard(prova, radice):
           not esadecimali, str(esadecimali))
 
     # ---- la struttura
-    lett = _regola(css, ".lettura") or ""
-    prova(f"{FOGLIO}: Oggi e' una colonna di lettura centrata che non si allarga (max-width 720px, margin auto)",
-          "max-width: 720px" in lett and "margin: 0 auto" in lett, lett[:100])
+    pag = _regola(css, ".pagina") or ""
+    prova(f"{FOGLIO}: Oggi e' un contenitore centrato che non si allarga oltre il suo tetto (max-width 1180px, margin auto)",
+          "max-width: 1180px" in pag and "margin: 0 auto" in pag, pag[:200])
+    largo = css[css.find("@container (min-width: 780px)"):][:400]
+    prova(f"{FOGLIO}: Oggi ha due colonne solo quando c'e' posto (@container 780px), sotto una sola",
+          "container-type: inline-size" in pag
+          and "grid-template-columns: minmax(0, 1fr);" in (_regola(css, ".p-griglia") or "")
+          and "@container (min-width: 780px)" in css and ".p-griglia:not(.sola) { grid-template-columns:" in largo, largo[:200])
     prova(f"{FOGLIO}: la voce scelta della barra laterale e' piena di colore d'accento",
           "background: var(--accent-fill)" in (_regola(css, ".rail nav a.on") or ""), "")
     prova(f"{FOGLIO}: la barra laterale si sposta in basso sugli schermi stretti (@media max-width 860px)",
@@ -175,10 +180,13 @@ def _prova_dashboard(prova, radice):
           str(scritture))  # 3 = dizionario EN, dizionario IT, spiaAggiorna
     corpo_spia = js[js.index("function spiaAggiorna("):js.index("/* ---------------------------------------------------------------- selezione")]
     prova("web/app.js: spiaAggiorna scrive nel sottotitolo (#tb-sub)", "$('#tb-sub')" in corpo_spia, "")
-    oggi = js[js.index("views.oggi = async"):js.index("function rigaProposta")]
-    prova("web/app.js: Oggi non ha piu' bento, nastro, agenti ne' 'aggiornato': solo riepilogo, prossimi, proposte, domanda",
-          "bento" not in oggi and "nastro(" not in oggi and "ago(d.ultimo_sync)" not in oggi
-          and 'class="lettura"' in oggi and "panelloProssimi(" in oggi and "proposte.map(rigaProposta)" in oggi, "")
+    pagina_js = (radice / "web" / "pagina.js").read_text(encoding="utf-8")
+    vista = pagina_js[pagina_js.index("const DISEGNA = {"):pagina_js.index("function ridisegna(")]
+    prova("web/pagina.js: Oggi non ha piu' bento, nastro, agenti ne' 'aggiornato': blocchi, prossimi, proposte, domanda",
+          "views.oggi = (param) => vistaPagina(" in js
+          and "bento" not in vista and "nastro(" not in vista and "ago(d.ultimo_sync)" not in vista
+          and 'class="pagina"' in vista and "panelloProssimi(" in vista and "extra.proposte.map(rigaProposta)" in vista
+          and "chiediQui()" in vista, "")
     prova("web/app.js: nessuna palette a comparsa (#palette): la ricerca e' il campo in alto",
           "#palette" not in js and "openPalette" not in js, "")
 

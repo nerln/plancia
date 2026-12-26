@@ -82,7 +82,9 @@ def main():
 
     nel_menu = set(re.findall(r'href="#/(\w+)"', indice))
     orfane_viste = sorted(v for v in viste
-                          if v not in nel_menu and v not in ("benvenuto", "cerca"))
+                          if v not in nel_menu and v not in ("benvenuto", "cerca",
+                                                              # si apre dal dettaglio di un progetto
+                                                              "pagina"))
     prova("ogni vista si raggiunge dal menu", not orfane_viste, str(orfane_viste))
 
     # i data-act usati nel markup devono avere un pezzo di codice che li ascolta

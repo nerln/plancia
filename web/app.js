@@ -800,8 +800,7 @@ async function chiedi(domanda) {
   if (bolle) bolle.innerHTML = r.qa.map((b) =>
     `<div class="bolla ${b.mia ? 'mia' : 'sua'}">${esc(b.testo)}</div>`).join('');
   try {
-    const lang = ($('#recap-lang') || {}).value || r.lang || 'it';
-    const res = await api('/api/voice/ask', { method: 'POST', body: { domanda, lang, voce: true } });
+    const res = await api('/api/voice/ask', { method: 'POST', body: { domanda, lang: UILANG, voce: true } });
     r.qa[r.qa.length - 1] = { mia: false, testo: res.risposta };
     if (bolle) bolle.innerHTML = r.qa.map((b) =>
       `<div class="bolla ${b.mia ? 'mia' : 'sua'}">${esc(b.testo)}</div>`).join('');
@@ -3007,7 +3006,7 @@ document.addEventListener('click', async (ev) => {
         }
         const etichetta = act.textContent;
         act.disabled = true; act.textContent = '…';
-        const lingua = state.recap?.lang || '';
+        const lingua = UILANG;
         let r = await api('/api/jarvis', { method: 'POST',
           body: { testo: act.dataset.frase || 'fallo', lang: lingua, voce: false } });
         if (r.proposta) {
