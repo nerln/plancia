@@ -34,7 +34,7 @@ extension DelegatoApp {
         func param(_ n: String) -> String? { q.first(where: { $0.name == n })?.value }
         // spento, Jarvis non si apre e non chiede il microfono nemmeno da un indirizzo
         if !Conf.jarvisAcceso, azione == "jarvis" || azione == "permessi" {
-            return Log.write("jarvis e' spento: \(azione) non fa niente")
+            return Log.write("jarvis è spento: \(azione) non fa niente")
         }
         switch azione {
         case "notifica": Notifiche.daFile(id: param("id") ?? "")

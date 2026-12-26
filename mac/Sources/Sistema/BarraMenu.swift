@@ -51,7 +51,7 @@ extension DelegatoApp {
     @objc func apriVoce() { voce.apri() }
     /// L'unica porta verso il pannello: spento, non lo crea nemmeno.
     @objc func apriJarvis() {
-        guard Conf.jarvisAcceso else { return Log.write("jarvis e' spento: non si apre") }
+        guard Conf.jarvisAcceso else { return Log.write("jarvis è spento: non si apre") }
         jarvis.apri()
     }
     @objc func riepilogoVocale() { voce.apriEriepiloga() }
