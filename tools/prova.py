@@ -37,6 +37,12 @@ for _flusso in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
+# Dentro un hook git passa ai figli GIT_DIR e le altre: i `git init` e i `git commit` delle
+# prove, che lavorano su depositi finti, finirebbero in quello vero (successo il 26/12/2026
+# con un push da un worktree: due commit finti e la configurazione sporcata).
+for _nome in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_nome]
+
 CASA = Path(tempfile.mkdtemp(prefix="plancia-prova-"))
 os.environ["PLANCIA_HOME"] = str(CASA)
 
