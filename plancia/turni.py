@@ -24,7 +24,7 @@ import sqlite3
 from bisect import bisect_right
 from pathlib import Path
 
-from . import config, esclusi
+from . import config, esclusi, store
 
 # Prima si leggeva `Path.home() / ".claude" / "projects"` congelato una volta
 # per tutte all'importazione del modulo: su una macchina con
@@ -732,8 +732,30 @@ def progetti(conn) -> list:
 
 
 def stato(conn) -> dict:
+    """Quanto e' grande l'indice. I turni e i file li dice `turni_file`; i megabyte di
+    prosa li ha misurati l'ultimo `misura()` e si riportano al numero di turni di adesso.
+
+    Fino al 26/12/2026 qui c'era `SUM(LENGTH(testo))` su `turni_fts`: rileggeva tutto
+    l'indice a ogni `/api/overview`, cioe' a ogni apertura della dashboard e dopo ogni
+    sync. Con un archivio da 1,6 GB erano 45 secondi per richiesta."""
     prepara(conn)
-    n = conn.execute("SELECT COUNT(*) FROM turni_fts").fetchone()[0]
-    f = conn.execute("SELECT COUNT(*) FROM turni_file").fetchone()[0]
+    f, n = conn.execute("SELECT COUNT(*), COALESCE(SUM(turni),0) FROM turni_file").fetchone()
+    quanti, _, mb = (store.get_meta(conn, "turni_testo") or "").partition("|")
+    if not quanti and n <= 5000:
+        misura(conn)    # un archivio piccolo si misura subito, uno grande al giro freddo
+        quanti, _, mb = (store.get_meta(conn, "turni_testo") or "").partition("|")
+    return {"turni": n, "file": f,
+            "testo_mb": round(float(mb) * n / max(1, int(quanti)), 2) if quanti else 0}
+
+
+def misura(conn) -> bool:
+    """Misura la prosa dell'indice, leggendolo tutto. Solo se non e' mai stata misurata o
+    se l'indice e' cambiato di un quinto: la chiama il giro freddo del sync."""
+    n = conn.execute("SELECT COALESCE(SUM(turni),0) FROM turni_file").fetchone()[0]
+    prima = (store.get_meta(conn, "turni_testo") or "").partition("|")[0]
+    if prima and abs(n - int(prima)) <= int(prima) / 5:
+        return False
     peso = conn.execute("SELECT COALESCE(SUM(LENGTH(testo)),0) FROM turni_fts").fetchone()[0]
-    return {"turni": n, "file": f, "testo_mb": round(peso / 1e6, 2)}
+    store.set_meta(conn, "turni_testo", f"{n}|{peso / 1e6}")
+    conn.commit()
+    return True

@@ -1,8 +1,9 @@
 """Il riepilogo giornaliero: cosa è successo oggi, detto come lo diresti a voce.
 
 Due strade per il testo. Quella a modelli è deterministica, non costa niente e
-funziona sempre. Quella con Claude prende gli stessi dati e li racconta meglio.
-Se la seconda non risponde entro il tempo previsto, si usa la prima.
+funziona sempre. Quella con Claude prende gli stessi dati e li racconta meglio, ma costa:
+parte solo se i riepiloghi sono accesi (plancia/riepiloghi.py, spenti di serie). Se è
+spenta o non risponde entro il tempo previsto, si usa la prima.
 """
 
 import json
@@ -317,25 +318,6 @@ def render_template(dati: dict, lang: str) -> str:
 NOMI_LINGUA = {"it": "italiano", "en": "English", "es": "español", "fr": "français",
                "de": "Deutsch", "pt": "português"}
 
-PROMPT = """Sei l'assistente vocale personale di chi legge. Ricevi i dati reali della
-giornata di lavoro con l'IA dell'utente, in JSON.
-
-Scrivi il briefing che leggerai all'utente ad alta voce, in {lingua}, massimo {parole} parole.
-
-Regole:
-- si ascolta, non si legge: niente elenchi puntati, niente titoli, niente markdown,
-  niente trattini lunghi, niente sigle o percorsi di file letti a voce
-- parla di quello che è successo davvero, non aggiungere niente che non sia nei dati
-- concreto: nomi dei progetti, cosa è cambiato, cosa resta aperto
-- se non è successo quasi niente, dillo in una riga e non riempire
-- in `cosa_converrebbe_fare` ci sono le proposte già calcolate dai dati: chiudi
-  con la prima, detta con parole tue, e falla diventare una domanda secca a cui
-  si possa rispondere "fallo". Se l'elenco è vuoto, chiudi con la cosa più
-  sensata da riprendere
-
-Dati:
-{dati}"""
-
 DOMANDA = """Sei l'assistente personale di chi ti parla. Rispondi in {lingua}, a voce,
 massimo {parole} parole. Niente markdown, niente elenchi, niente trattini lunghi.
 Rispondi solo con quello che risulta dai dati; se il dato non c'è, dillo.
@@ -459,6 +441,11 @@ def solo_cache(conn, lang=None) -> dict:
     # quanto aiuti aspettare.
     if testo and store.get_meta(conn, "recap_lingua", lang) != lang:
         testo, fresco = None, False
+    if testo and store.get_meta(conn, "recap_fonte") == "claude":
+        # a riepiloghi spenti quello che ha scritto il modello non resta in giro
+        from . import riepiloghi
+        if not riepiloghi.impostazioni()["acceso"]:
+            testo, fresco = None, False
     # Anche quando la giornata è cambiata si restituisce l'ultimo testo: meglio
     # un riepilogo di venti minuti fa, subito, che un riquadro vuoto per dieci
     # secondi. Chi chiama lo aggiorna in sottofondo.
@@ -467,38 +454,28 @@ def solo_cache(conn, lang=None) -> dict:
             "fresco": bool(fresco and testo), "da_cache": True}
 
 
-def prepara(lang=None, min_minuti=20) -> bool:
-    """Rigenera il riepilogo se è vecchio o se la giornata è cambiata.
+def prepara(lang=None) -> bool:
+    """Alla fine del giro freddo: il riepilogo pronto prima che qualcuno lo chieda.
 
-    Si chiama alla fine del giro freddo: così quando lo chiedi, a voce o a
-    schermo, c'è già e non aspetti otto secondi.
+    Con i riepiloghi spenti (o «a mano») non c'è niente da preparare: il testo dai
+    dati si ricava in un istante, quando serve. Si guarda dalla vista del
+    compartimento predefinito, quella che la pagina apre di suo.
     """
-    from datetime import datetime as _dt
-    conn = store.connect()
-    store.init_db(conn)
+    from . import compartimenti_viste as viste, riepiloghi
+    imp = riepiloghi.impostazioni()
+    if not imp["acceso"] or imp["quando"] == "mano":
+        return False
+    v = viste.apri_vista(dashboard=True)
     try:
-        lang = lang_or_default(lang)
-        pronto = solo_cache(conn, lang)
-        if pronto["testo"]:
-            return False
-        ultimo = store.get_meta(conn, "recap_ts")
-        if ultimo:
-            try:
-                scarto = (_dt.now(timezone.utc) - _dt.strptime(
-                    ultimo, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds()
-                if scarto < min_minuti * 60:
-                    return False
-            except ValueError:
-                pass
-        build(conn, lang=lang, cache=False)
-        store.set_meta(conn, "recap_ts", store.now())
-        conn.commit()
+        build(v.lettura, lang=lang)
         return True
     finally:
-        conn.close()
+        v.chiudi()
 
 
-def build(conn=None, day=None, lang=None, engine=None, parole=140, cache=True) -> dict:
+def build(conn=None, day=None, lang=None, engine=None, parole=140, cache=True, mano=False) -> dict:
+    """Il riepilogo di un giorno. `mano`: lo ha chiesto una persona adesso, quindi (a
+    riepiloghi accesi) il modello può partire anche se da solo non toccherebbe ancora."""
     close = False
     if conn is None:
         conn = store.connect()
@@ -508,40 +485,42 @@ def build(conn=None, day=None, lang=None, engine=None, parole=140, cache=True) -
         lang = lang_or_default(lang)
         dati = collect(conn, day)
         firma = impronta(conn, dati["giorno"])
+        engine = engine or config.load_config().get("motore_riepilogo", "claude")
+        if engine == "claude" and dati["giorno"] == _bounds()[2]:
+            from . import riepiloghi
+            testo = riepiloghi.racconta(conn, dict(dati, proposte=proposte.calcola(conn, lang)),
+                                        firma, lang, parole=parole, mano=mano)
+            if testo:
+                return _tieni(conn, dati, firma, lang, per_voce(testo, lang), "claude")
         if cache and store.get_meta(conn, "recap_impronta") == f"{firma}|{lang}|{dati['giorno']}":
             testo = store.get_meta(conn, "recap_testo")
-            if testo:
+            if testo and store.get_meta(conn, "recap_fonte") != "claude":
                 return {"giorno": dati["giorno"], "lingua": lang,
                         "fonte": store.get_meta(conn, "recap_fonte", "cache"),
                         "testo": testo, "dati": dati, "da_cache": True}
         prop = proposte.calcola(conn, lang)
         proposte.salva(conn, prop)
         dati["proposte"] = prop
-        engine = engine or config.load_config().get("motore_riepilogo", "claude")
-        testo, fonte = "", "modello"
-        if engine == "claude":
-            testo = claude_text(PROMPT.format(
-                lingua=NOMI_LINGUA[lang], parole=parole,
-                dati=json.dumps(_compact(dati), ensure_ascii=False, indent=1)))
-            if testo:
-                fonte = "claude"
-        if not testo:
-            testo = render_template(dati, lang)
         # Il riepilogo nasce per essere ascoltato, quindi si ripulisce alla
         # fonte e non solo sulla strada della voce: il prossimo passo di un
         # progetto può contenere un indirizzo, e letto ad alta voce diventa una
         # filastrocca.
-        testo = per_voce(testo, lang)
-        store.set_meta(conn, "recap_impronta", f"{firma}|{lang}|{dati['giorno']}")
-        store.set_meta(conn, "recap_testo", testo)
-        store.set_meta(conn, "recap_lingua", lang)
-        store.set_meta(conn, "recap_fonte", fonte)
-        conn.commit()
-        return {"giorno": dati["giorno"], "lingua": lang, "fonte": fonte,
-                "testo": testo, "dati": dati, "da_cache": False}
+        return _tieni(conn, dati, firma, lang, per_voce(render_template(dati, lang), lang),
+                      "modello")
     finally:
         if close:
             conn.close()
+
+
+def _tieni(conn, dati, firma, lang, testo, fonte) -> dict:
+    """Mette da parte il testo (`solo_cache` lo ridà senza ricalcolare niente) e lo torna."""
+    store.set_meta(conn, "recap_impronta", f"{firma}|{lang}|{dati['giorno']}")
+    store.set_meta(conn, "recap_testo", testo)
+    store.set_meta(conn, "recap_lingua", lang)
+    store.set_meta(conn, "recap_fonte", fonte)
+    conn.commit()
+    return {"giorno": dati["giorno"], "lingua": lang, "fonte": fonte,
+            "testo": testo, "dati": dati, "da_cache": False}
 
 
 def answer(question: str, lang=None, conn=None, parole=110, schede=None) -> str:

@@ -180,7 +180,8 @@ def cmd_recap(args):
     from . import recap, voice
     v = _vista()
     try:
-        data = recap.build(v.lettura, args.day, args.lang, args.engine)
+        # quello della mattina parte da un orario, gli altri li chiede una persona
+        data = recap.build(v.lettura, args.day, args.lang, args.engine, mano=not args.daily)
     finally:
         v.chiudi()
     if args.json:
@@ -640,6 +641,116 @@ def cmd_eventi(args):
                                       (e.get("dati") or {}).get("agente")) if x)
         print(f"{e['ts'][:19]}  {e['tipo']:<22} {e['titolo'][:46]:<46}  "
               f"{coda:<24}  {e['id']}")
+
+
+def _leggi_json(percorso):
+    testo = sys.stdin.read() if percorso == "-" else open(percorso, encoding="utf-8").read()
+    try:
+        return json.loads(testo)
+    except ValueError as exc:
+        raise actions.BadInput(f"non e' JSON: {exc}")
+
+
+@_con_rifiuti
+def cmd_pagina(args):
+    """La pagina da terminale: le stesse cose dell'azione MCP `pagina`, piu' esportare,
+    importare, i blocchi e le parole che non devono comparire."""
+    from . import pagina, recap, sessione
+    azione = args.azione or "leggi"
+    if azione == "nascondi":
+        cfg = config.load_config()
+        parole = [p for p in cfg.get("parole_escluse") or [] if isinstance(p, str)]
+        for p in args.cosa:
+            if args.togli:
+                parole = [x for x in parole if x.casefold() != p.casefold()]
+            elif p.casefold() not in [x.casefold() for x in parole]:
+                parole.append(p)
+        if args.cosa:
+            cfg["parole_escluse"] = parole
+            config.save_config(cfg)
+        print(f"{len(parole)} parole che non compaiono mai nelle pagine")
+        return 0
+    v = _vista()
+    try:
+        chiave = args.pagina or ("progetto:" + str(v.progetto(args.progetto, esiste=True, chiave=True))
+                                 if args.progetto and azione != "scrivi" else "oggi")
+        if azione == "leggi":
+            d = pagina.componi(v.lettura, chiave, recap.lang_or_default(args.lang))
+            print(json.dumps(d, ensure_ascii=False, indent=2) if args.json else pagina.in_testo(d))
+        elif azione == "scrivi":
+            try:
+                s = sessione.corrente(argv=[])
+            except Exception:
+                s = {}
+            campi = _leggi_json(args.da) if args.da else {}
+            for c in args.cosa:
+                nome, uguale, valore = c.partition("=")
+                if not uguale:
+                    raise actions.BadInput(f"si scrive campo=valore, non {c!r}")
+                campi[nome.replace("-", "_")] = json.loads(valore) \
+                    if nome in ("parti", "pesi", "conferma") else valore
+            pid = v.progetto(args.progetto, esiste=bool(args.progetto))
+            riga = store.get_project(v.conn, pid) if pid else None
+            if args.progetto and riga is None:
+                raise actions.BadInput(f"progetto '{args.progetto}' inesistente")
+            campi.setdefault("autore", pagina.firma(v.conn, s) if s.get("session_id") else "tu")
+            x = pagina.scrivi(v.conn, campi.pop("tipo", None) or args.tipo, pagina=chiave,
+                              project_id=riga["id"] if riga else None,
+                              sessione=s.get("session_id") or "", agente=s.get("agent") or "",
+                              cwd=s.get("cwd") or "", compartimento=v.tag, **campi)
+            print(f"{x['tipo']} n. {x['id']}: {x['titolo']}")
+        elif azione in ("togli", "fatta", "riapri"):
+            for i in args.cosa:
+                v.oggetto(pagina.voce, int(i), "la voce")
+                x = pagina.segna(v.conn, int(i), {"togli": "tolta", "fatta": "fatta",
+                                                  "riapri": "aperta"}[azione])
+                print(f"n. {x['id']}: {x['stato']}")
+        elif azione in ("rispondi", "annulla"):
+            if not args.cosa:
+                raise actions.BadInput("serve il numero della decisione")
+            vid = int(args.cosa[0])
+            v.oggetto(pagina.voce, vid, "la voce")
+            x = pagina.annulla(v.conn, vid) if azione == "annulla" else pagina.rispondi(
+                v.conn, vid, (args.cosa[1:] or [""])[0], " ".join(args.cosa[2:]), subito=True)
+            print(f"n. {vid}: {x['stato']}" + (f", {x['recapito']}" if x["recapito"] else ""))
+        elif azione == "esporta":
+            print(json.dumps(pagina.esporta(v.lettura, chiave), ensure_ascii=False, indent=2))
+        elif azione == "importa":
+            e = pagina.importa(v.conn, _leggi_json((args.cosa or ["-"])[0]), args.pagina,
+                               compartimento=v.tag)
+            print(f"{e['voci']} voci in {e['pagina']}")
+        elif azione == "blocchi":
+            d = pagina.imposta(v.conn, chiave, args.cosa or None, args.modello, compartimento=v.tag) \
+                if args.cosa or args.modello else dict(zip(
+                    ("modello", "titolo", "blocchi"), pagina._definizione(v.lettura, chiave)))
+            print(d["modello"] + ": " + ", ".join(b["tipo"] for b in d["blocchi"]))
+    finally:
+        v.chiudi()
+    return 0
+
+
+@_con_rifiuti
+def cmd_riepiloghi(args):
+    """L'interruttore dei riepiloghi scritti da un modello, e quanto sono costati."""
+    from . import recap, riepiloghi
+    if args.azione in ("acceso", "spento") or args.modello or args.quando:
+        riepiloghi.imposta(acceso={"acceso": True, "spento": False}.get(args.azione),
+                           modello=args.modello, quando=args.quando)
+    v = _vista()
+    try:
+        if args.azione == "scrivi":
+            riepiloghi.scrivi_adesso(v.lettura, recap.lang_or_default())
+        s = riepiloghi.stato(v.conn)
+    finally:
+        v.chiudi()
+    print(f"riepiloghi {'accesi' if s['acceso'] else 'spenti'} · {s['modello']} · {s['quando']}")
+    u, w = s["ultimo"], s["settimana"]
+    if u:
+        print(f"ultimo: {u['quando']}, {u['token_in']} token letti e {u['token_out']} scritti"
+              + (f", {u['dollari']:.4f} $ a listino" if u["dollari"] is not None else "")
+              + ("" if u["esito"] == "ok" else f" · NON riuscito: {u['esito']}"))
+    print(f"sette giorni: {w['volte']} volte, {w['dollari']:.4f} $ a listino")
+    return 0
 
 
 def cmd_misura_hook(args):
@@ -1271,6 +1382,31 @@ def build_parser():
     s.add_argument("--background", action="store_true", help="non aspettare la fine")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_recap)
+
+    s = sub.add_parser("pagina", help="la pagina del giorno: leggere, scrivere, rispondere")
+    s.add_argument("azione", nargs="?", choices=[
+        "leggi", "scrivi", "togli", "fatta", "riapri", "rispondi", "annulla", "esporta",
+        "importa", "blocchi", "nascondi"])
+    s.add_argument("cosa", nargs="*", help="scrivi: campo=valore ... · togli, fatta, riapri: i "
+                   "numeri · rispondi: numero si|no|cambia [nota] · importa: il file (- per lo "
+                   "stdin) · blocchi: i tipi in ordine · nascondi: le parole")
+    s.add_argument("--tipo", help="scrivi: decisioni, una_cosa, da_provare, scadenze, mosse, "
+                   "consumi, idee o testo")
+    s.add_argument("--da", help="scrivi: un file JSON con i campi (- per lo stdin)")
+    s.add_argument("--pagina", help="oggi (di serie), settimana, progetto:<chiave>")
+    s.add_argument("--progetto")
+    s.add_argument("--modello", choices=["giornata", "progetto", "settimana"])
+    s.add_argument("--togli", action="store_true", help="nascondi: toglie le parole dall'elenco")
+    s.add_argument("--lang")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_pagina)
+
+    s = sub.add_parser("riepiloghi", help="i riepiloghi scritti da un modello: acceso o "
+                       "spento, e quanto costano")
+    s.add_argument("azione", nargs="?", choices=["stato", "acceso", "spento", "scrivi"])
+    s.add_argument("--modello", choices=["haiku", "sonnet", "opus"])
+    s.add_argument("--quando", choices=["mano", "giorno", "cambiamento"])
+    s.set_defaults(func=cmd_riepiloghi)
 
     s = sub.add_parser("ask", help="domanda sul tuo lavoro, risposta da Claude")
     s.add_argument("domanda", nargs="+")

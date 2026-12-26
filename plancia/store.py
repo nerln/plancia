@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 from . import config
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -210,6 +210,75 @@ CREATE TABLE IF NOT EXISTS events (
   dedup TEXT UNIQUE
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts DESC);
+
+-- La pagina del giorno e le sue sorelle (plancia/pagina.py). `pagine` ha una riga
+-- solo per chi ha cambiato i blocchi di un modello; `voci` e' quello che qualcuno
+-- ha scritto. Quello che Plancia ricava dai suoi dati non si salva: si ricalcola.
+CREATE TABLE IF NOT EXISTS pagine (
+  id INTEGER PRIMARY KEY,
+  chiave TEXT NOT NULL,
+  titolo TEXT DEFAULT '',
+  modello TEXT DEFAULT 'giornata',
+  blocchi TEXT DEFAULT '[]',
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  compartimento TEXT DEFAULT '',
+  creata_at TEXT,
+  aggiornata_at TEXT,
+  UNIQUE(chiave, compartimento)
+);
+
+CREATE TABLE IF NOT EXISTS voci (
+  id INTEGER PRIMARY KEY,
+  pagina TEXT NOT NULL DEFAULT 'oggi',
+  tipo TEXT NOT NULL,
+  chiave TEXT NOT NULL,
+  titolo TEXT DEFAULT '',
+  testo TEXT DEFAULT '',
+  dati TEXT DEFAULT '{}',
+  ordine REAL DEFAULT 100,
+  stato TEXT DEFAULT 'aperta',
+  nota TEXT DEFAULT '',
+  autore TEXT DEFAULT '',
+  agente TEXT DEFAULT '',
+  sessione TEXT DEFAULT '',
+  cwd TEXT DEFAULT '',
+  rispondi_a TEXT DEFAULT '',
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  compartimento TEXT DEFAULT '',
+  creata_at TEXT,
+  aggiornata_at TEXT,
+  scade_at TEXT,
+  risposta_at TEXT,
+  recapito TEXT DEFAULT '',
+  recapito_at TEXT,
+  recapito_nota TEXT DEFAULT '',
+  UNIQUE(pagina, tipo, chiave, compartimento)
+);
+CREATE INDEX IF NOT EXISTS idx_voci_pagina ON voci(pagina, tipo, stato);
+
+-- Quanti token ha scritto e letto ogni sessione, giorno per giorno (ora locale).
+CREATE TABLE IF NOT EXISTS consumo (
+  id INTEGER PRIMARY KEY,
+  giorno TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  token_out INTEGER DEFAULT 0,
+  token_in INTEGER DEFAULT 0,
+  UNIQUE(giorno, session_id)
+);
+
+-- Una riga per ogni chiamata a un modello fatta da un riepilogo, coi numeri che
+-- torna il comando `claude` (plancia/riepiloghi.py).
+CREATE TABLE IF NOT EXISTS spese (
+  id INTEGER PRIMARY KEY,
+  quando TEXT NOT NULL,
+  causa TEXT DEFAULT '',
+  modello TEXT DEFAULT '',
+  token_in INTEGER DEFAULT 0,
+  token_out INTEGER DEFAULT 0,
+  dollari REAL,
+  millisecondi INTEGER DEFAULT 0,
+  esito TEXT DEFAULT ''
+);
 """
 
 FTS_SCHEMA = """

@@ -20,7 +20,8 @@ vuoto e' il `predefinito`.
   sessioni che lo toccano; piu' la colonna `compartimento` se una persona lo ha
   assegnato a mano dalla dashboard;
 - un task: la sessione che lo ha creato, la sua cwd e il suo progetto;
-- un post, un lancio, una voce dell'agenda: la sessione e/o il progetto;
+- un post, un lancio, una voce dell'agenda o di una pagina: la sessione e/o il
+  progetto (una voce anche la sua cwd);
 - una memoria: il percorso del file (una memoria automatica sta nello specchio
   della cartella di X, quindi e' di X: e' il caso da cui e' partito E1) e il suo
   progetto;
@@ -94,7 +95,7 @@ VUOTO = frozenset()
 
 #: le tabelle con un `id` intero che si filtrano una per una
 TABELLE = ("projects", "sessions", "tasks", "posts", "repos", "commits",
-           "knowledge", "capabilities", "agenda", "runs", "events")
+           "knowledge", "capabilities", "agenda", "runs", "events", "pagine", "voci")
 
 #: le chiavi di `meta` che non appartengono a nessuna vista: si tolgono a chi
 #: guarda da dentro un compartimento (una sessione viva, un giro di voce...)
@@ -498,7 +499,7 @@ class Appartenenze:
         self.progetto_di = progetto_di
 
         if not self._vuole("tasks", "posts", "commits", "capabilities", "agenda",
-                           "runs", "events"):
+                           "runs", "events", "pagine", "voci"):
             return
         for r in _righe(conn, "tasks", ("id", "session_id", "cwd", "project_id",
                                         "compartimento")):
@@ -537,6 +538,15 @@ class Appartenenze:
             nomi["runs"][r["id"]] = frozenset(
                 tsk.get(r["task_id"], VUOTO) | perc(r["cwd"]) | progetto_di(r["cwd"])
                 | self.sessione(r["sessione"]) | tag(r["compartimento"]))
+
+        for r in _righe(conn, "pagine", ("id", "project_id", "compartimento")):
+            nomi["pagine"][r["id"]] = frozenset(
+                prj.get(r["project_id"], VUOTO) | tag(r["compartimento"]))
+        for r in _righe(conn, "voci", ("id", "sessione", "cwd", "project_id",
+                                       "compartimento")):
+            nomi["voci"][r["id"]] = frozenset(
+                self.sessione(r["sessione"]) | perc(r["cwd"])
+                | prj.get(r["project_id"], VUOTO) | tag(r["compartimento"]))
 
         for r in _righe(conn, "events", ("id", "kind", "project_id", "ref",
                                          "compartimento")):
@@ -715,14 +725,34 @@ def applica(conn, ambito, visore, dashboard=False, appart=None, solo=None):
                 for r in conn.execute("PRAGMA main.table_info(projects)"))
         conn.execute("CREATE TEMP VIEW %s AS SELECT %s FROM main.%s "
                      "WHERE id IN (SELECT id FROM temp._ok_%s)" % (tab, colonne, tab, tab))
+    if _esiste(conn, "consumo"):
+        # non ha un compartimento suo: e' della sessione che ha consumato
+        conn.execute("CREATE TEMP VIEW consumo AS SELECT * FROM main.consumo WHERE "
+                     "session_id IN (SELECT session_id FROM main.sessions WHERE id IN "
+                     "(SELECT id FROM temp._ok_sessions))")
     if _esiste(conn, "project_links"):
         conn.execute("CREATE TEMP VIEW project_links AS SELECT * FROM main.project_links "
                      "WHERE project_id IN (SELECT id FROM temp._ok_projects)")
     _ombra_meta(conn, o)
+    conn.execute("CREATE TEMP TABLE _visore(nome TEXT)")
+    conn.execute("INSERT INTO temp._visore VALUES(?)", (visore,))
     # chiude la transazione aperta dalle scritture sulle tabelle temporanee: le
     # viste restano, ma la connessione non tiene ferma un'istantanea vecchia
     conn.commit()
     return o
+
+
+def tag_di(conn):
+    """Che cosa mettere nella colonna `compartimento` di quello che nasce guardando da
+    questa connessione: il nome del nominato, "" per il predefinito e senza compartimenti,
+    None per chi e' incerto (non scrive niente). Serve a chi riceve solo la connessione."""
+    try:
+        r = conn.execute("SELECT nome FROM temp._visore").fetchone()
+    except Exception:  # noqa: BLE001 - niente viste su questa connessione
+        return ""
+    if r[0] == INCERTO:
+        return None
+    return "" if r[0] == PREDEFINITO else r[0]
 
 
 def chiudi(conn, o):

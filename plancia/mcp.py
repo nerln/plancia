@@ -11,7 +11,8 @@ import sys
 import traceback
 
 from . import (actions, briefing, cantiere, compartimenti_viste as viste, config,
-               eventi, lavagna, piattaforma, recap, sessione, store, turni, voice)
+               eventi, lavagna, pagina, piattaforma, recap, recapito, sessione, store, turni,
+               voice)
 
 PROTOCOL = "2025-06-18"
 SUPPORTED = {"2024-11-05", "2025-03-26", "2025-06-18"}
@@ -221,6 +222,38 @@ _TUTTI = [
                           scrive={"type": "boolean"}, istruzioni=STR,
                           copia={"type": "boolean"}),
     },
+    {
+        "name": "plancia_pagina",
+        "description": (
+            "The user's page: today, a project, the week. They open it on their phone or "
+            "Mac to see the one thing that matters, answer your questions with a tap and "
+            "see what moved. op='scrivi' writes an entry (rewriting the same chiave "
+            "updates it); op='risposte' returns the answers to the questions THIS session "
+            "asked; op='leggi' returns the page; op='togli' removes entry id. Never write "
+            "what Plancia already knows (commits, sessions, dated tasks): those blocks "
+            "fill themselves.\n"
+            "tipo and its fields: decisioni (domanda, perche, se_si = exactly what you "
+            "will do on a yes, frase = the sentence a yes sends you, conferma=true if you "
+            "will still ask in chat first, immagine = absolute path) | una_cosa (titolo, "
+            "perche) | da_provare (titolo, perche, url, immagine) | scadenze (titolo, "
+            "quando YYYY-MM-DD) | mosse (titolo, ora HH:MM) | consumi (totale, spesi, "
+            "limite, riserva, fine, parti=[{nome, spesi, tetto}]) | idee (titolo, "
+            "pesi={name: 0-3}, verdetto, perche) | testo (testo).\n"
+            "progetto shows the entry on that project's page too. scade: oggi, domani, "
+            "mai or YYYY-MM-DD. The answer reaches this session by itself; rispondi_a "
+            "sends it to another session id or mailbox. A tap never approves publishing, "
+            "spending, deleting or writing to people: ask for that in chat. Write in the "
+            "user's language, short, no jargon."),
+        "inputSchema": _s("", op={**STR, "enum": ["scrivi", "risposte", "leggi", "togli"]},
+                          tipo=STR, titolo=STR, testo=STR, domanda=STR, perche=STR, se_si=STR,
+                          frase=STR, conferma={"type": "boolean"}, immagine=STR, alt=STR,
+                          url=STR, quando=STR, ora=STR, totale={"type": "number"},
+                          spesi={"type": "number"}, limite={"type": "number"},
+                          riserva={"type": "number"}, fine=STR, nota=STR,
+                          parti={"type": "array"}, pesi={"type": "object"}, verdetto=STR,
+                          chiave=STR, progetto=STR, pagina=STR, ordine={"type": "number"},
+                          scade=STR, autore=STR, rispondi_a=STR, id=INT),
+    },
 ]
 
 
@@ -267,6 +300,7 @@ INDIZI = {
     "sync": "re-scan sessions, memory, repos",
     "riprendi": "resume a task's own session, or check its state",
     "collega": "link a folder and this session to a project",
+    "pagina": "the user's page: ask a decision, post what to try, read the answers",
 }
 
 TOOLS = [t for t in _TUTTI if t["name"] in PRIMI] + [{
@@ -303,6 +337,9 @@ def _fmt(data) -> str:
 _SCRITTURE = {"plancia_task_add", "plancia_task_update", "plancia_post_add",
               "plancia_post_update", "plancia_log", "plancia_project_update",
               "plancia_manda", "plancia_collega"}
+
+#: gli argomenti di `plancia_pagina` che non sono campi della voce
+_PAGINA_COMUNI = ("op", "tipo", "progetto", "pagina", "id")
 
 
 def _sessione_bloccata(conn):
@@ -419,7 +456,8 @@ def call_tool(name: str, args: dict) -> str:
                 "questa sessione ha segnali di piu' compartimenti: Plancia non "
                 "mostra niente (e non scrive) finche' non e' chiaro di quale sia.")
         scrive_ora = name in _SCRITTURE or (
-            name == "plancia_riprendi" and bool(args.get("background")))
+            name == "plancia_riprendi" and bool(args.get("background"))) or (
+            name == "plancia_pagina" and args.get("op") in ("scrivi", "togli"))
         if scrive_ora:
             motivo = _sessione_bloccata(conn)
             if motivo:
@@ -660,6 +698,43 @@ def call_tool(name: str, args: dict) -> str:
                 crea=bool(args.get("crea")), nome=args.get("nome"),
                 session_id=s_.get("session_id"), compartimento=tag_comp,
                 lettura=lettura if ombra is not None else None))
+
+        if name == "plancia_pagina":
+            op = args.get("op") or ("scrivi" if args.get("tipo") else "leggi")
+            quale = args.get("pagina") or (
+                "progetto:" + str(_progetto_scrivibile(
+                    conn, lettura, ombra, args["progetto"], esiste=True, chiave=True))
+                if args.get("progetto") and op == "leggi" else "oggi")
+            if op == "leggi":
+                return _fmt(pagina.componi(lettura, quale, recap.lang_or_default()))
+            try:
+                s_ = sessione.corrente()
+            except Exception:
+                s_ = {}
+            if op == "risposte":
+                return _fmt(pagina.risposte(lettura, s_.get("session_id")))
+            if op == "togli":
+                if args.get("id") is None:
+                    raise actions.BadInput("serve id")
+                _oggetto_scrivibile(conn, lettura, ombra, pagina.voce, int(args["id"]), "la voce")
+                return _fmt(pagina.segna(conn, int(args["id"]), "tolta"))
+            if op != "scrivi":
+                raise actions.BadInput("op: scrivi, risposte, leggi o togli")
+            pid = _progetto_scrivibile(conn, lettura, ombra, args.get("progetto"),
+                                       esiste=bool(args.get("progetto")))
+            riga = store.get_project(conn, pid) if pid else None
+            if args.get("progetto") and riga is None:
+                raise actions.BadInput(f"progetto '{args['progetto']}' inesistente")
+            campi = {k: v for k, v in args.items() if k not in _PAGINA_COMUNI}
+            campi.setdefault("autore", pagina.firma(conn, s_))
+            v = pagina.scrivi(conn, args.get("tipo"), pagina=quale,
+                              project_id=riga["id"] if riga else None,
+                              sessione=s_.get("session_id") or "", agente=s_.get("agent") or "",
+                              cwd=s_.get("cwd") or "", compartimento=tag_comp, **campi)
+            return _fmt({"id": v["id"], "chiave": v["chiave"], "tipo": v["tipo"],
+                         "stato": v["stato"], "scade": v["scade_at"],
+                         "destino": (recapito.destino(conn, v) if v["tipo"] == "decisioni"
+                                     else None)})
 
         if name == "plancia_lanci":
             if args.get("id"):

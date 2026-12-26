@@ -12,7 +12,7 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import attribuzione, config, esclusi, piattaforma, slot, store
+from . import attribuzione, config, consumo, esclusi, piattaforma, slot, store
 
 # Oltre questa soglia una riga è quasi sempre un tool_result enorme: leggerla
 # con json.loads costa più di quello che vale. Se ne ricava il minimo a byte.
@@ -561,6 +561,7 @@ def scan_session_file(path: Path, start_offset: int, radici=None) -> dict:
         "first_prompt": None, "queued_prompt": None, "ts_min": None, "ts_max": None,
         "n_user": 0, "n_assistant": 0, "n_tools": 0, "models": set(),
         "tools": {}, "in_tokens": 0, "out_tokens": 0, "radici": {}, "n_percorsi": 0,
+        "giorni": {}, "ultimo_msg": None,
     }
     with open(path, "rb") as fh:
         if start_offset:
@@ -646,6 +647,7 @@ def scan_session_file(path: Path, start_offset: int, radici=None) -> dict:
                     (usage.get("cache_read_input_tokens") or 0) + \
                     (usage.get("cache_creation_input_tokens") or 0)
                 acc["out_tokens"] += usage.get("output_tokens") or 0
+                consumo.segna(acc, ts, msg.get("id"), usage)
                 for item in msg.get("content") or []:
                     if isinstance(item, dict) and item.get("type") == "tool_use":
                         acc["n_tools"] += 1
@@ -820,6 +822,7 @@ def sync_sessions(conn, keywords, progress=None, full=False, escl=None) -> int:
              json.dumps(models), json.dumps(prev_tools), in_tok, out_tok,
              esito["dir"], esito["da"], esito["n"], json.dumps(conteggi), store.now()),
         )
+        consumo.salva(conn, sid, acc["giorni"], da_capo=not offset)
         label = title or (first_prompt or "sessione")[:90]
         store.add_event(conn, started, "sessione", label,
                         f"{n_user} messaggi · {n_tools} tool", pid, sid, "claude",
@@ -1298,6 +1301,7 @@ def sync(full=False, progress=None, skip_git=False, modo="tutto",
 
     if caldo:
         if escl_ok:
+            consumo.recupera(conn, progress)
             result["hook"] = drain_queue(conn, progress, escl=escl)
             result["sessioni"] = sync_sessions(conn, keywords, progress, full=full, escl=escl)
             from . import codex, lavagna
@@ -1320,6 +1324,8 @@ def sync(full=False, progress=None, skip_git=False, modo="tutto",
             result["git_locali"] = (sync_local_git(conn, progress, escl=escl)
                                      if escl_ok else 0)
         result["archiviati"] = cura_progetti(conn, progress)
+        from . import pagina
+        result["voci_vecchie"] = pagina.pulisci(conn)
         result["commit_attribuiti"] = attribuisci_commit(conn, progress)
         # Un lancio può morire anche senza che il server si fermi: se il
         # processo non c'è più, la riga non deve restare "in corso" fino al
@@ -1348,6 +1354,8 @@ def sync(full=False, progress=None, skip_git=False, modo="tutto",
             # `plancia sync --full`.
             esito = turni.indicizza(conn, completo=full, escl=escl)
             result["turni_indicizzati"] = esito["turni"]
+            if freddo:
+                turni.misura(conn)
         except Exception as exc:  # un indice mancato non deve far fallire il sync
             result["turni_errore"] = f"{type(exc).__name__}: {exc}"
     else:

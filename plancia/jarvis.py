@@ -1050,18 +1050,6 @@ def _come_scritto(testo, frammento):
     return frammento
 
 
-def _riepilogo_scritto(lett, lang):
-    """Il riepilogo di oggi, se `recap.build` lo ha gia' scritto per questi dati."""
-    try:
-        dati = recap.collect(lett, None)
-        firma = recap.impronta(lett, dati["giorno"])
-        if store.get_meta(lett, "recap_impronta") == "%s|%s|%s" % (firma, lang, dati["giorno"]):
-            return store.get_meta(lett, "recap_testo") or ""
-    except Exception:
-        pass
-    return ""
-
-
 def _claude_secco(prompt, timeout=120):
     """Una domanda secca a Claude Code, senza nessuno strumento: quelli che
     scrivono o toccano il disco sono negati per nome, e il prompt va dallo stdin
@@ -1132,15 +1120,13 @@ def _dal_comando(comando, arg, testo, lang, lett, conn, tag, compart, d):
                     "azione": {"tipo": "progetto", "chiave": riga["key"]}, "via": "comando"}
         return None
     if comando == "riepilogo":
-        # Solo quello gia' scritto: rifarlo vorrebbe dire chiamare un modello con
-        # i dati dentro, e qui il modello lo chiama solo il percorso in lettura.
-        # Se non c'e', la domanda passa a Jarvis, che il briefing lo legge.
-        testo_cache = _riepilogo_scritto(lett, lang)
-        if testo_cache:
-            return {"tipo": "riepilogo", "risposta": testo_cache,
-                    "azione": {"tipo": "vai", "vista": "riepilogo"}, "lungo": True,
-                    "via": "comando"}
-        return None
+        # Non passa mai a Jarvis: a riepiloghi spenti si legge il testo ricavato dai
+        # dati, che non chiama nessun modello; accesi, lo ha chiesto una persona e
+        # `recap.build` puo' farlo scrivere (senza strumenti, plancia/riepiloghi.py).
+        return {"tipo": "riepilogo",
+                "risposta": recap.build(lett, lang=lang, mano=True)["testo"],
+                "azione": {"tipo": "vai", "vista": "riepilogo"}, "lungo": True,
+                "via": "comando"}
     if comando == "aggiorna":
         return con_scheda("aggiorna", {}, None)
     if comando == "annulla":

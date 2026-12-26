@@ -508,6 +508,18 @@ def run():
                 coda = ancoraggio(record["cwd"])
         except Exception:
             pass
+        # Le risposte date sulla pagina mentre questa chat era chiusa. Il file c'e' di
+        # rado: si guarda il percorso prima di importare il pacchetto.
+        try:
+            attesa = os.path.join(DATA, "recapiti", "%s.jsonl" % record["session_id"])
+            if not prova and valido and not escluso and os.path.isfile(attesa):
+                if "plancia" not in sys.modules:
+                    _carica_viste()
+                from plancia import recapito
+                arrivate = recapito.ritira(record["session_id"])
+                coda = ("\n\n" + arrivate if arrivate else "") + coda
+        except Exception:
+            pass
         # Tutto quello che si scrive entra nel contesto della sessione: l'uscita intera
         # sta sotto plancia.briefing.TETTO_BYTE_SESSIONE, e a farne le spese e' il
         # briefing, mai la coda.

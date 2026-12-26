@@ -17,8 +17,8 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (actions, agente, briefing, cantiere, compartimenti_viste as viste,
-               config, eventi, ingest, jarvis, lavagna, recap, riprendi, slot, store,
-               voice)
+               config, eventi, ingest, jarvis, lavagna, pagina, recap, recapito,
+               riepiloghi, riprendi, slot, store, voice)
 
 SYNC_LOCK = threading.Lock()
 SYNC_STATE = {"running": False, "message": "", "started": None, "result": None}
@@ -152,6 +152,8 @@ def overview(conn, lang=None) -> dict:
         _prop.salva(conn, prop)
     except Exception:
         prop = []
+
+    stats["decisioni_aperte"] = pagina.aperte(conn)
 
     return {
         "stats": stats,
@@ -447,6 +449,12 @@ class Handler(BaseHTTPRequestHandler):
         first = lambda k, d=None: (query.get(k) or [d])[0]
         if path == "/api/compartimenti":
             return self._json(compartimenti_info(first("compartimento")))
+        if path == "/api/riepiloghi":    # non dice niente del lavoro di nessuno
+            conn = store.connect()
+            try:
+                return self._json(riepiloghi.stato(conn))
+            finally:
+                conn.close()
         # I compartimenti (vedi plancia/compartimenti_viste.py): con dei nominati
         # in config ogni lettura passa da una connessione che vede solo il
         # compartimento scelto con `?compartimento=` (senza: il predefinito).
@@ -478,6 +486,14 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 data = project_detail(conn, urllib.parse.unquote(m.group(1)))
                 return self._json(data) if data else self._error(404, "progetto inesistente")
+            if path == "/api/pagina":
+                return self._json(pagina.componi(conn, first("p", "oggi"),
+                                                 recap.lang_or_default(first("lang"))))
+            if path == "/api/pagina/esporta":
+                return self._json(pagina.esporta(conn, first("p", "oggi")))
+            m = re.match(r"^/api/pagina/immagine/(\d+)\.\w+$", path)
+            if m:
+                return self._immagine(pagina.voce(conn, int(m.group(1))))
             if path == "/api/prossimi":
                 return self._json(prossimi_raggruppati(conn))
             if path == "/api/tasks":
@@ -784,6 +800,8 @@ class Handler(BaseHTTPRequestHandler):
                     body.get("task_id"), recap.lang_or_default(body.get("lang")),
                     sessione=body.get("sessione") or None, copia=bool(body.get("copia")),
                     anteprima=anteprima, compartimento=nuovo, lett=vista().lettura))
+            if path.startswith("/api/pagina") or path.startswith("/api/riepiloghi"):
+                return self._scrivi_pagina(method, path, body, conn, vista, nuovo)
             if path == "/api/riprendi/backfill" and method == "POST":
                 # Un nome di batch nuovo a ogni chiamata (mai virgole o spazi,
                 # riprendi._batch_valido lo richiede): senza un batch tornato
@@ -907,8 +925,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/recap" and method == "POST":
                 conn_r, ombra_r = _connessione_separata(scelta)
                 try:
+                    # `mano`: una persona ha premuto il pulsante (vedi riepiloghi.py)
                     data = recap.build(conn_r, body.get("day"), body.get("lang"),
-                                       body.get("engine"))
+                                       body.get("engine"), mano=bool(body.get("mano")))
                 finally:
                     viste.chiudi(conn_r, ombra_r)
                     conn_r.close()
@@ -981,6 +1000,56 @@ class Handler(BaseHTTPRequestHandler):
                 v.chiudi()
             conn.close()
 
+    # --- la pagina ---------------------------------------------------------
+    def _immagine(self, voce):
+        """L'immagine di una voce che chi guarda vede: solo la copia fra i dati di Plancia."""
+        nome = ((voce or {}).get("dati") or {}).get("immagine") or ""
+        f = pagina.cartella_immagini() / nome
+        if not re.match(r"^[0-9a-f]{20}\.(jpg|jpeg|png|webp|gif)$", nome) or not f.is_file():
+            return self._error(404, "non trovata")
+        return self._send(200, f.read_bytes(), mimetypes.guess_type(nome)[0] or "image/webp")
+
+    def _scrivi_pagina(self, method, path, body, conn, vista, nuovo):
+        """Le scritture della pagina e dei riepiloghi (plancia/pagina.py, riepiloghi.py)."""
+        lang = recap.lang_or_default(body.get("lang"))
+        if path == "/api/riepiloghi" and method == "POST":
+            riepiloghi.imposta(**{k: body.get(k) for k in ("acceso", "modello", "quando")})
+            return self._json(riepiloghi.stato(conn))
+        if path == "/api/riepiloghi/scrivi" and method == "POST":
+            return self._json(riepiloghi.scrivi_adesso(vista().lettura, lang))
+        if path == "/api/pagina" and method == "PATCH":
+            return self._json(pagina.imposta(conn, body.get("p") or "oggi", body.get("blocchi"),
+                                             body.get("modello"), body.get("titolo") or "",
+                                             compartimento=nuovo))
+        if path == "/api/pagina/importa" and method == "POST":
+            return self._json(pagina.importa(conn, body.get("dati"), body.get("p"),
+                                             compartimento=nuovo))
+        if path == "/api/pagina/voce" and method == "POST":
+            pid = vista().progetto(body.get("progetto"), esiste=bool(body.get("progetto")))
+            riga = store.get_project(conn, pid) if pid else None
+            campi = {k: v for k, v in body.items() if k not in ("lang", "progetto", "sessione",
+                                                                "agente", "cwd", "compartimento")}
+            return self._json(pagina.scrivi(
+                conn, campi.pop("tipo", None), autore=campi.pop("autore", "") or "tu",
+                project_id=riga["id"] if riga else None, compartimento=nuovo, **campi))
+        m = re.match(r"^/api/pagina/voce/(\d+)(?:/(risposta|annulla|riparti))?$", path)
+        if not m or (method != "PATCH" if not m.group(2) else method != "POST"):
+            return self._error(404, "rotta inesistente")
+        vid, cosa = int(m.group(1)), m.group(2)
+        vista().oggetto(pagina.voce, vid, "la voce")
+        if not cosa:
+            return self._json(pagina.segna(conn, vid, body.get("stato")))
+        if cosa == "risposta":
+            v = pagina.rispondi(conn, vid, body.get("risposta"), body.get("nota") or "")
+            # parte quando finisce il tempo per ripensarci; se il server si ferma prima,
+            # la manda `recapito.parti` al prossimo avvio
+            threading.Timer(recapito.FINESTRA + 0.5, _recapita).start()
+        elif cosa == "annulla":
+            v = pagina.annulla(conn, vid)
+        else:
+            return self._json(_riparti(conn, pagina.voce(conn, vid), lang, vista().lettura, nuovo))
+        return self._json(dict(pagina._pubblica(conn, v, True), finestra=recapito.FINESTRA))
+
     # --- file statici ----------------------------------------------------
     def _static(self, path):
         if path in ("/", "/index.html"):
@@ -1041,6 +1110,36 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, target.read_bytes(), ctype)
 
 
+def _recapita() -> None:
+    """Manda le risposte che aspettano (vedi recapito.parti). Non solleva: gira in un filo."""
+    try:
+        conn = store.connect()
+        try:
+            recapito.parti(conn)
+        finally:
+            conn.close()
+    except Exception:
+        traceback.print_exc()
+
+
+def _riparti(conn, voce, lang, lett, compartimento) -> dict:
+    """«Falla ripartire adesso»: la risposta a una chat chiusa diventa un lavoro nella
+    STESSA chat (`riprendi.lancia`). Chiama un modello, e lo sceglie una persona con un
+    pulsante che lo dice."""
+    if not voce or voce["stato"] not in pagina.RISPOSTE or not voce["sessione"]:
+        raise actions.BadInput("questa voce non ha una chat da far ripartire")
+    esito = riprendi.lancia(
+        conn, voce["titolo"], istruzioni=recapito.testo(voce, lang),
+        agente=voce["agente"] or "claude", cwd=voce["cwd"] or None, lingua=lang,
+        sessione=voce["sessione"], compartimento=compartimento, lett=lett)
+    if esito.get("lanciato") and voce["recapito"] == "in attesa":
+        # l'ha gia' ricevuta cosi': l'hook non deve ridargliela
+        recapito.ritira(voce["sessione"])
+        conn.execute("UPDATE voci SET recapito='consegnata' WHERE id=?", (voce["id"],))
+        conn.commit()
+    return esito
+
+
 def _file_shell():
     """I file della shell della dashboard che il browser puo' tenersi, a
     coppie (percorso servito, file su disco), senza versione: i css e il js
@@ -1048,7 +1147,8 @@ def _file_shell():
     versione e che il service worker mette in cache."""
     web = config.WEB_DIR
     fissi = [("/style.css", web / "style.css"), ("/moto.css", web / "moto.css"),
-             ("/app.js", web / "app.js"),
+             ("/gallery.css", web / "gallery.css"), ("/pagina.js", web / "pagina.js"),
+             ("/app.js", web / "app.js"), ("/gallery.js", web / "gallery.js"),
              ("/manifest.webmanifest", web / "manifest.webmanifest")]
     # I woff2 sono piatti in WEB_DIR (niente sottocartelle, vedi _static),
     # quindi un glob basta a trovarli tutti senza elencarli per nome.
@@ -1120,7 +1220,11 @@ def serve(port=None, open_browser=False, sync_first=True) -> None:
             print(f"lanci rimasti appesi e chiusi: {fermi}")
     except Exception:
         pass
+    # Le risposte date sulla pagina e non ancora partite quando il server si e' fermato.
+    conn.execute("UPDATE voci SET recapito='in partenza' WHERE recapito='parte'")
+    conn.commit()
     conn.close()
+    threading.Thread(target=_recapita, daemon=True).start()
     # `sync_first` (da cli.py: `not args.no_sync`) non vuol dire solo "il primo
     # giro": e' l'interruttore di ogni sync di questo processo. Prima il
     # ticker partiva comunque, fuori da questo `if`: tre tester indipendenti

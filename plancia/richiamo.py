@@ -370,11 +370,12 @@ def turno_non_umano(prompt: str, payload: dict = None) -> bool:
     return any(testa.startswith(m) or m in testa[:80] for m in _TURNI_NON_UMANI)
 
 
-def uscita_hook(richiami: list, tetto: int = TETTO_BYTE_PROMPT) -> str:
+def uscita_hook(richiami: list, tetto: int = TETTO_BYTE_PROMPT, prima: str = "") -> str:
     """Il JSON che l'hook scrive su stdout, sotto `tetto` byte (UTF-8, tutto
     compreso). Se non ci sta, toglie le memorie dal fondo (sono in ordine di
     pertinenza); se non ci sta nemmeno la prima, taglia il testo. Stringa vuota se
-    non c'e' niente da dire."""
+    non c'e' niente da dire. `prima` sono le risposte arrivate dalla pagina: vanno
+    davanti e non si tagliano mai, a farne le spese sono le memorie."""
     def avvolgi(testo):
         return json.dumps({"hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit",
@@ -382,6 +383,10 @@ def uscita_hook(richiami: list, tetto: int = TETTO_BYTE_PROMPT) -> str:
         }}, ensure_ascii=False)
 
     scelti = list(richiami or [])
+    if prima:
+        while scelti and len(avvolgi(prima + "\n\n" + blocco(scelti)).encode("utf-8")) > tetto:
+            scelti.pop()
+        return avvolgi(prima + ("\n\n" + blocco(scelti) if scelti else ""))
     while scelti:
         uscita = avvolgi(blocco(scelti))
         if len(uscita.encode("utf-8")) <= tetto:
@@ -397,23 +402,33 @@ def uscita_hook(richiami: list, tetto: int = TETTO_BYTE_PROMPT) -> str:
     return avvolgi(testo + "\n  …") if testo else ""
 
 
+def _arrivate(session_id: str) -> str:
+    """Le risposte messe da parte per questa sessione. Il file c'e' di rado: si guarda
+    prima di importare `recapito`, che questo hook gira a ogni messaggio."""
+    if not session_id or not (config.DATA_DIR / "recapiti" / f"{session_id}.jsonl").is_file():
+        return ""
+    from . import recapito
+    return recapito.ritira(session_id)
+
+
 def per_hook(payload: dict, cerca_fn=None, ricorda: bool = True) -> str:
     """Tutto l'hook UserPromptSubmit: il JSON da scrivere, o "" per tacere.
 
     Tace su un prompt corto, su un comando slash e su un turno che non ha scritto
     una persona; altrimenti cerca (`cerca_fn`, di serie `richiama`) e sta sotto
     `TETTO_BYTE_PROMPT`. `ricorda=False` (il comando `plancia misura-hook`) non segna
-    niente come gia' detto."""
+    niente come gia' detto.
+
+    Le risposte date sulla pagina a una domanda di questa sessione (plancia/recapito.py)
+    passano sempre, anche su un turno corto o non umano: e' la prima occasione buona per
+    consegnarle, e arrivano una volta sola."""
     payload = payload if isinstance(payload, dict) else {}
+    arrivate = _arrivate(payload.get("session_id") or "") if ricorda else ""
     prompt = (payload.get("prompt") or "").strip()
-    if not prompt or len(prompt) < 12:
-        return ""
     # Un comando slash è un'istruzione alla macchina, non una frase da capire:
     # le sue parole non dicono di cosa si sta parlando.
-    if prompt.startswith("/"):
-        return ""
-    if turno_non_umano(prompt, payload):
-        return ""
+    if len(prompt) < 12 or prompt.startswith("/") or turno_non_umano(prompt, payload):
+        return uscita_hook([], prima=arrivate)
     trovati = (cerca_fn or richiama)(
         prompt,
         cwd=payload.get("cwd") or "",
@@ -421,7 +436,7 @@ def per_hook(payload: dict, cerca_fn=None, ricorda: bool = True) -> str:
         payload=payload,
         ricorda=ricorda,
     )
-    return uscita_hook(trovati)
+    return uscita_hook(trovati, prima=arrivate)
 
 
 # --------------------------------------------------------------------------

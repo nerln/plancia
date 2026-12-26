@@ -604,9 +604,6 @@ const views = {};
 const DETTAGLI = {};
 
 /* ---------------------------------------------------------------- oggi */
-/* Una colonna di lettura, larga quanto una riga di testo e non di piu': il
-   riepilogo della giornata, i prossimi passi per progetto, le proposte. Non
-   si allarga con la finestra e non porta riquadri dentro riquadri. */
 const CHEV = '<svg class="chev" viewBox="0 0 8 12" aria-hidden="true"><path d="M1.5 1.5L6.5 6l-5 4.5"/></svg>';
 const CHEV_GIU = '<svg class="chev" viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1.5 1.5L6 6.5l4.5-5"/></svg>';
 
@@ -620,34 +617,10 @@ const dataBreve = (iso) => iso
   : '';
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 
-views.oggi = async () => {
-  const d = state.overview = await api('/api/overview?lang=' + UILANG);
-  state.overviewQuando = new Date(); // vedi spiaAggiorna in route(): l'ora dei DATI, non del disegno
-  const riepilogo = await bloccoRiepilogo();
-  // Prossimi si aspetta qui, prima di restituire la vista: una vista che torna
-  // con un segnaposto "carico..." per un solo pezzo e' quello che il collaudo a
-  // video vede come rosso. Se l'API non risponde `prossimi` resta null e
-  // panelloProssimi dice 'prossimi_vuoto' invece di rompere il resto.
-  let prossimi = null;
-  try { prossimi = await api('/api/prossimi'); } catch (e) { /* prossimi_vuoto sotto */ }
-  const proposte = d.proposte || [];
-
-  return `
-  <div class="lettura">
-    ${riepilogo}
-    <section class="sez"><h2>${T('prossimi')}</h2>${panelloProssimi(prossimi)}</section>
-    ${proposte.length ? `<section class="sez"><h2>${T('Proposte')}</h2>
-      <div class="gruppo">${proposte.map(rigaProposta).join('')}</div></section>` : ''}
-    <section class="sez"><h2>${T('Chiedi')}</h2>
-      <form data-form="chiedi" class="chiedi-form">
-        <input type="text" name="domanda" placeholder="${T('Chiedi qualcosa sul tuo lavoro')}" autocomplete="off">
-        <button class="primary" type="submit">${T('Chiedi')}</button>
-      </form>
-      <div id="qa-bolle">${(state.recap.qa || []).map((b) =>
-        `<div class="bolla ${b.mia ? 'mia' : 'sua'}">${esc(b.testo)}</div>`).join('')}</div>
-    </section>
-  </div>`;
-};
+/* Oggi, Settimana (`#/oggi/settimana`) e la pagina di un progetto
+   (`#/pagina/progetto:<chiave>`): il disegno sta in pagina.js. */
+views.oggi = (param) => vistaPagina(param === 'settimana' ? 'settimana' : 'oggi');
+views.pagina = (param) => vistaPagina(param || 'oggi');
 
 /* La scheda di una proposta di Jarvis: cosa succederebbe, riga per riga, con
    Conferma e Annulla. E' l'unico modo in cui la dashboard fa partire qualcosa che
@@ -729,12 +702,12 @@ function rigaProposta(p, i) {
 }
 
 /* Il pannello "Prossimi": una riga per progetto, raggruppata per area come
-   /api/prossimi la manda (plancia/api.py:prossimi_raggruppati). Il tetto di 7
+   /api/prossimi la manda (plancia/api.py:prossimi_raggruppati). Il tetto di 5
    righe visibili vale sul totale e si applica qui: ogni riga oltre il tetto e'
    gia' nel markup, solo nascosta, e "Mostra altri N" la rivela senza una
    seconda chiamata. Un gruppo che finisce tutto oltre il tetto resta nascosto
    con le sue righe: mai un'area con l'intestazione e niente sotto. */
-const PROSSIMI_TETTO = 7;
+const PROSSIMI_TETTO = 5;
 
 function panelloProssimi(dati) {
   if (!dati) return `<div class="vuoto prossimi-vuoto">${T('prossimi_vuoto')}</div>`;
@@ -802,68 +775,7 @@ function taskRows(tasks) {
     </div>`).join('');
 }
 
-/* ---------------------------------------------------------------- riepilogo */
-
-async function bloccoRiepilogo() {
-  const r = state.recap || (state.recap = { lang: '', data: null, qa: [], voce: null });
-  // Una lingua sola per superficie: quella scelta nelle Impostazioni. La lingua
-  // della configurazione resta per il riepilogo che parte da solo la mattina,
-  // quando nessuno sta guardando l'interfaccia.
-  r.lang = UILANG;
-  r.qa = r.qa || [];
-
-  // Se c'e' in cache si dipinge subito; altrimenti si genera in sottofondo.
-  let daRinfrescare = false;
-  if (!r.data) {
-    try {
-      const pronto = await api('/api/recap?solo_cache=1&lang=' + (r.lang || ''));
-      if (pronto && pronto.testo) { r.data = pronto; r.audio = null; }
-      daRinfrescare = !pronto || !pronto.fresco;
-    } catch (e) { daRinfrescare = true; }
-  }
-  if (daRinfrescare) setTimeout(() => { if (!state.recap.inCorso) generaRecap(); }, 60);
-  // Si legge dopo il recupero, non prima: letto prima si dipingeva sempre
-  // l'attesa e il testo in cache compariva solo al giro dopo.
-  const d = r.data;
-
-  return `
-  <section class="riepilogo">
-    <p class="recap-testo ${d ? '' : 'attesa'}" id="recap-testo" ${d ? 'data-act="recap-espandi"' : ''}>${
-      d ? esc(d.testo) : T('preparo il riepilogo, ci vogliono pochi secondi…')}</p>
-    <div class="recap-bar">
-      <button class="btn" data-act="recap-play" ${d ? '' : 'disabled'}>
-        <span id="speak-icona">▶</span><span id="speak-testo">${T('Leggi')}</span></button>
-      <button class="ghost" data-act="recap-stop">${T('Ferma')}</button>
-    </div>
-  </section>`;
-}
-
-async function generaRecap(rigenera) {
-  const r = state.recap;
-  if (r.inCorso) return;
-  r.inCorso = true;
-  const box = $('#recap-testo');
-  if (box && !box.textContent.trim()) {
-    box.classList.add('attesa');
-    box.textContent = T('preparo il riepilogo…');
-  }
-  try {
-    const lang = ($('#recap-lang') || {}).value || r.lang || 'it';
-    r.lang = lang;
-    const d = await api('/api/recap', { method: 'POST', body: { lang, voce: true } });
-    r.data = d; r.voce = d.motore || null; r.audio = d.url || null;
-    // senza un motore vocale il server risponde col testo e una nota che dice cosa
-    // installare: "Ascolta" la mostra al posto di un generico "audio non pronto"
-    r.notaVoce = d.nota_voce || null;
-    r.inCorso = false;
-    if (state.view === 'oggi') await route();
-    if (rigenera) toast(T('riepilogo aggiornato'));
-  } catch (err) {
-    r.inCorso = false;
-    if (box) box.textContent = T('errore: ') + err.message;
-  }
-}
-
+/* ---------------------------------------------------------------- voce e domande */
 function suona(url, notaVoce) {
   const p = $('#player');
   if (!url) return notaVoce ? toast(notaVoce, true, 9000) : toast(T('audio non pronto'), true);
@@ -1793,6 +1705,7 @@ DETTAGLI.progetti = async (key) => {
     <h2>${esc(p.name)}</h2>
     ${p.summary ? `<p class="corpo">${esc(p.summary)}</p>` : ''}
     <dl class="campi">${campi.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <div class="azioni"><a class="btn" href="#/pagina/progetto:${encodeURIComponent(p.key)}">${P('pagina_progetto')}</a></div>
 
     <h3>${T('Prossima azione')}</h3>
     <form data-form="project-edit" data-key="${esc(p.key)}">
@@ -2797,7 +2710,7 @@ async function seleziona(lista, id, opz = {}) {
 }
 
 /* ---------------------------------------------------------------- router */
-const TITOLI = { oggi: 'Oggi', lavagna: 'Task', progetti: 'Progetti', social: 'Social', memoria: 'Memoria',
+const TITOLI = { oggi: 'Oggi', pagina: 'Pagina', lavagna: 'Task', progetti: 'Progetti', social: 'Social', memoria: 'Memoria',
                  archivio: 'Archivio', briefing: 'Briefing', benvenuto: 'Guida di Plancia' };
 const VISTE_MD = new Set(['lavagna', 'progetti', 'social', 'memoria']);
 /* Le vecchie viste sono diventate altro: i vecchi indirizzi continuano a
@@ -2846,7 +2759,11 @@ async function route() {
   // apertura di questa vista) si mostra un "carico" e basta.
   const view = $('#view');
   view.dataset.layout = VISTE_MD.has(name) ? 'md' : '';
-  const memoria = memoriaLeggi(name, UILANG);
+  // una vista con un parametro suo (la settimana, la pagina di un progetto) si
+  // ricorda a parte: la memoria di un'altra pagina non e' la sua
+  const ricordo = param != null && !DETTAGLI[name] ? name + '/' + param : name;
+  const giro = state.giro = (state.giro || 0) + 1;
+  const memoria = memoriaLeggi(ricordo, UILANG);
   if (memoria) {
     view.innerHTML = memoria.html;
     view.dataset.memoria = '1';
@@ -2860,13 +2777,14 @@ async function route() {
 
   try {
     const chiamatePrima = apiChiamateOk;
-    const html = await fn();
+    const html = await fn(param);
     if (ric.aperta) return; // mentre si aspettava e' stata aperta la ricerca
-    if (state.view !== name) return; // ...o si e' cambiata vista
+    if (state.view !== name || giro !== state.giro) return; // ...o si e' cambiata vista
     if (!memoria || html !== memoria.html) view.innerHTML = html;
     delete view.dataset.memoria;
     if (memoria) view.scrollTop = scorriVia;
-    memoriaSalva(name, html);
+    memoriaSalva(ricordo, html);
+    if ((name === 'pagina' || name === 'oggi') && titolo && PAG.dati) titolo.textContent = PAG.dati.titolo;
     if (VISTE_MD.has(name)) {
       if (name === 'memoria') dopoMemoria();
       seleziona(name, state.sel[name], { hash: param != null, apri: false, scorri: true });
@@ -2898,6 +2816,7 @@ async function refreshBadges() {
   try {
     let d = state.overview;
     if (!d) { d = state.overview = await api('/api/overview?lang=' + UILANG); state.overviewQuando = new Date(); }
+    segnaDecisioni(d.stats.decisioni_aperte);
     const t = $('#badge-task');
     if (t) t.textContent = d.stats.lavagna_aperti || d.stats.task_aperti || '';
     const s = $('#badge-social');
@@ -2929,8 +2848,6 @@ document.addEventListener('click', async (ev) => {
         if (!f.hidden) f.querySelector('input[name=title]').focus();
       } else if (name === 'indietro') {
         const c = act.closest('[data-lista]'); if (c) c.classList.remove('aperto');
-      } else if (name === 'recap-espandi') {
-        act.classList.toggle('aperto');
       } else if (name === 'ambito') {
         ric.ambito = act.dataset.v; disegnaRisultati();
       } else if (name === 'ordina') {
@@ -3109,12 +3026,6 @@ document.addEventListener('click', async (ev) => {
         // non si naviga, si ricarica Oggi come sempre.
         if (r.azione && r.azione.tipo === 'vai') location.hash = '#/' + r.azione.vista;
         else { state.overview = null; await route(); }
-      } else if (name === 'recap-gen') {
-        state.recap.data = null; await generaRecap(true);
-      } else if (name === 'recap-play') {
-        suona(state.recap && state.recap.audio, state.recap && state.recap.notaVoce);
-      } else if (name === 'recap-stop') {
-        const p = $('#player'); p.pause(); p.currentTime = 0; aggiornaBottoneVoce(false);
       } else if (name === 'chiedi-veloce') {
         await chiedi(act.dataset.q);
       } else if (name === 'copy-briefing') {
@@ -3303,6 +3214,7 @@ function statoMenuImp() {
   const modo = storageGet('plancia-theme') || 'auto';
   $$('#seg-tema button').forEach((b) => b.classList.toggle('on', b.dataset.tema === modo));
   $$('#seg-lingua button').forEach((b) => b.classList.toggle('on', b.dataset.lingua === UILANG));
+  caricaRiepiloghi();
 }
 function chiudiMenuImp() {
   $('#menu-imp').hidden = true;
@@ -3409,7 +3321,8 @@ async function pollSync() {
       setTimeout(pollSync, 1200);
     } else {
       btn.classList.remove('gira');
-      if (syncWasRunning) { syncWasRunning = false; state.overview = null; ric.indiceP = null; route(); }
+      // chi sta scrivendo una nota o un'idea non se la vede cancellare da un sync
+      if (syncWasRunning) { syncWasRunning = false; state.overview = null; ric.indiceP = null; if (!staScrivendo()) route(); }
     }
   } catch (e) {
     // il server non risponde: la riga di stato lo dice con l'ora dei dati che si vedono

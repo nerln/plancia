@@ -605,6 +605,13 @@ def _bersagli(conn, esclusi: dict) -> dict:
         "SELECT id, session_id, project_id FROM posts").fetchall()
         if r["session_id"] in sid_set or r["project_id"] in orfani_set]
 
+    voci = [r["id"] for r in conn.execute(
+        "SELECT id, sessione, cwd, project_id FROM voci").fetchall()
+        if (r["sessione"] and r["sessione"] in sid_set)
+        or percorso_escluso(r["cwd"], esclusi) or r["project_id"] in orfani_set]
+    consumo = [r["id"] for r in conn.execute("SELECT id, session_id FROM consumo").fetchall()
+               if r["session_id"] in sid_set]
+
     tasks_set, posts_set = set(tasks), set(posts)
     agenda = [r["id"] for r in conn.execute(
         "SELECT id, sessione, task_id, project_id FROM agenda").fetchall()
@@ -644,6 +651,7 @@ def _bersagli(conn, esclusi: dict) -> dict:
     return {
         "sessioni": sid_esclusi, "sid_set": sid_set, "tasks": tasks, "posts": posts,
         "agenda": agenda, "runs": runs, "eventi": eventi_db,
+        "voci": voci, "consumo": consumo,
         "turni": turni_percorsi, "memorie": memorie, "repos": repos, "commits": commits,
         "link_tolti": link_tolti, "progetti_orfani_ids": orfani_ids,
         "progetti_orfani_chiavi": chiavi_orfane, "live_session": live_da_pulire,
@@ -666,6 +674,7 @@ def conta(conn, esclusi: dict = None) -> dict:
     return {
         "sessioni": len(b["sessioni"]), "eventi": len(b["eventi"]),
         "tasks": len(b["tasks"]), "posts": len(b["posts"]), "agenda": len(b["agenda"]),
+        "voci": len(b["voci"]),
         "runs": len(b["runs"]), "turni": len(b["turni"]), "memorie": len(b["memorie"]),
         "repos": len(b["repos"]), "commits": len(b["commits"]),
         "link_percorso": len(b["link_tolti"]),
@@ -722,6 +731,8 @@ def purga(conn, esclusi: dict = None) -> dict:
     conteggi["tasks"] = _cancella("tasks", "id", b["tasks"])
     conteggi["posts"] = _cancella("posts", "id", b["posts"])
     conteggi["agenda"] = _cancella("agenda", "id", b["agenda"])
+    conteggi["voci"] = _cancella("voci", "id", b["voci"])
+    _cancella("consumo", "id", b["consumo"])
     conteggi["turni"] = _cancella("turni_fts", "percorso", b["turni"])
     _cancella("turni_file", "percorso", b["turni"])
     conteggi["memorie"] = _cancella("knowledge", "path", b["memorie"])

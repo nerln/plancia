@@ -83,6 +83,14 @@ DEFAULTS = {
     # voce che e' quella cartella o sta dentro viene ignorata (con una nota nel
     # registro del guardiano).
     "condivise": [],
+    # I riepiloghi scritti da un modello (plancia/riepiloghi.py): costano crediti,
+    # quindi nascono spenti. `quando`: "mano" (solo col pulsante), "giorno" (uno al
+    # giorno) o "cambiamento" (quando cambiano i dati, al massimo uno ogni mezz'ora).
+    "riepiloghi": {"acceso": False, "modello": "haiku", "quando": "mano"},
+    # Parole o percorsi che non devono mai comparire in una pagina (plancia/pagina.py):
+    # una voce che ne contiene una, nel titolo, nel testo o nella cartella, non si
+    # mostra, non si esporta e non arriva a nessun modello.
+    "parole_escluse": [],
 }
 
 

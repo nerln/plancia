@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Il collaudo: gira tutto su un archivio finto e non tocca il tuo.
 
-    python3 tools/prova.py
+    python3 tools/prova.py                 tutto, in fila
+    python3 tools/prova.py --corsie 3      tutto, in tre processi insieme
+    python3 tools/prova.py --solo pagina   solo i moduli di tools/prove/ che nomini
 
 Non è una suite di test completa e non pretende di esserlo. È la lista delle
 cose che si sono rotte almeno una volta, messe in fila, così prima di una
@@ -17,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -54,8 +57,8 @@ def prova(nome, condizione, dettaglio=""):
         print(f"  NO   {nome} {dettaglio}")
 
 
-def main():
-    print(f"archivio di prova: {CASA}\n")
+def base():
+    """Le prove scritte qui dentro (quelle dei lotti stanno in tools/prove/)."""
 
     from plancia import (config, eventi, lavagna, proposte, recap,  # noqa: E402
                          store)
@@ -1258,30 +1261,78 @@ def main():
             fuori.append(percorso.name)
     prova("niente em dash nei testi pubblici", not fuori, str(fuori))
 
-    # ---------------------------------------------------------------- scoperta
-    # Ogni lotto porta le sue prove in un file sotto tools/prove/, invece di
-    # doverle infilare tutte qui dentro: un file solo con un proprietario solo
-    # per ondata diventerebbe un collo di bottiglia appena due lotti lavorano
-    # in parallelo. Un modulo che comincia con "_" è materiale di supporto
-    # (una funzione condivisa, un fixture), non una prova, e va saltato. Un
-    # modulo che alza un'eccezione all'importazione o all'esecuzione non deve
-    # fermare gli altri: conta come una prova fallita con il nome del file, e
-    # si continua.
-    cartella_prove = RADICE / "tools" / "prove"
-    if cartella_prove.is_dir():
-        for percorso in sorted(cartella_prove.glob("*.py")):
-            if percorso.stem.startswith("_"):
-                continue
-            try:
-                spec = importlib.util.spec_from_file_location(
-                    f"tools.prove.{percorso.stem}", percorso)
-                modulo = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(modulo)
-                modulo.esegui(prova)
-            except (Exception, SystemExit) as errore:  # noqa: BLE001 - un lotto non affossa gli altri
-                falliti.append(percorso.stem)
-                print(f"  NO   {percorso.stem} (errore nel modulo: {errore})")
 
+def moduli() -> list:
+    """I file di tools/prove/, dal piu' pesante: e' l'ordine in cui le corsie se li
+    dividono. Un nome che comincia con "_" e' materiale di supporto, non una prova."""
+    return sorted((f for f in (RADICE / "tools" / "prove").glob("*.py")
+                   if not f.stem.startswith("_")), key=lambda f: (-f.stat().st_size, f.name))
+
+
+def esegui_modulo(percorso):
+    """Ogni lotto porta le sue prove in un file sotto tools/prove/, invece di
+    doverle infilare tutte qui dentro: un file solo con un proprietario solo
+    per ondata diventerebbe un collo di bottiglia appena due lotti lavorano
+    in parallelo. Un modulo che alza un'eccezione all'importazione o
+    all'esecuzione non deve fermare gli altri: conta come una prova fallita con
+    il nome del file, e si continua."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            f"tools.prove.{percorso.stem}", percorso)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        modulo.esegui(prova)
+    except (Exception, SystemExit) as errore:  # noqa: BLE001 - un lotto non affossa gli altri
+        falliti.append(percorso.stem)
+        print(f"  NO   {percorso.stem} (errore nel modulo: {errore})")
+
+
+def divise(n) -> list:
+    """I moduli in `n` corsie, ognuno a quella che finora pesa meno. Le prove scritte
+    qui dentro (`base`) vanno nella prima, e contano per quanto e' lungo questo file."""
+    corsie = [[] for _ in range(n)]
+    pesi = [Path(__file__).stat().st_size] + [0] * (n - 1)
+    for f in moduli():
+        i = pesi.index(min(pesi))
+        corsie[i].append(f.stem)
+        pesi[i] += f.stat().st_size
+    return corsie
+
+
+def in_corsie(n) -> int:
+    """La stessa suite in `n` processi insieme, ognuno col suo archivio finto. Somma gli
+    esiti e fa qui il conto del README, che vale solo sul totale."""
+    global passati
+    # una cartella temporanea a testa: due corsie non si pestano i file
+    figli = [subprocess.Popen(
+        [sys.executable, str(Path(__file__).resolve()), "--corsia"]
+        + (["base"] if i == 0 else []) + nomi,
+        env=dict(os.environ, TMPDIR=tempfile.mkdtemp(prefix=f"corsia{i + 1}-", dir=CASA)),
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+        for i, nomi in enumerate(divise(n))]
+    uscite = [None] * n
+
+    def leggi(i):
+        uscite[i] = figli[i].communicate()[0]
+    fili = [threading.Thread(target=leggi, args=(i,)) for i in range(n)]
+    for f in fili:
+        f.start()
+    for f in fili:
+        f.join()
+    for i, testo in enumerate(uscite):
+        print(f"\n---- corsia {i + 1} di {n}\n{testo}")
+        conto = re.search(r"^(\d+) passate, (\d+) fallite$", testo, re.M)
+        if not conto:
+            falliti.append(f"corsia {i + 1} caduta")
+            continue
+        passati += int(conto.group(1))
+        falliti.extend(r[7:].split(" (errore nel modulo")[0]
+                       for r in testo.splitlines() if r.startswith("  NO   "))
+    readme()
+    return chiudi()
+
+
+def readme():
     # ------------------------------------------------------------------ readme
     # Il README dichiara quante prove gira questa suite, così chi arriva prima
     # di fidarsi legge un numero invece di dover contare. Se diverge dal vero,
@@ -1305,6 +1356,8 @@ def main():
               all(n == atteso for n in dichiarati.values()),
               f"dichiarato {dichiarati}, eseguite {atteso}")
 
+
+def chiudi() -> int:
     print()
     print(f"{passati} passate, {len(falliti)} fallite")
     if falliti:
@@ -1313,5 +1366,23 @@ def main():
     return 1 if falliti else 0
 
 
+def main(argv) -> int:
+    if argv[:1] == ["--corsie"]:
+        return in_corsie(max(1, int(argv[1])))
+    print(f"archivio di prova: {CASA}\n")
+    if argv[:1] in (["--solo"], ["--corsia"]):
+        for nome in argv[1:]:
+            if nome == "base":
+                base()
+            else:
+                esegui_modulo(RADICE / "tools" / "prove" / f"{nome}.py")
+        return chiudi()
+    base()
+    for percorso in sorted(moduli()):
+        esegui_modulo(percorso)
+    readme()
+    return chiudi()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
