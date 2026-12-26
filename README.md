@@ -184,7 +184,7 @@ What each system uses underneath:
 | Resume opens | Terminal | Windows Terminal, else a new console window | the first of x-terminal-emulator, gnome-terminal, konsole, xterm |
 | clipboard | `pbcopy` | `clip` | wl-copy, xclip or xsel |
 | spoken recap | `say` | the built-in speech synthesizer | espeak-ng (or espeak) and an audio player |
-| notification | `osascript` | PowerShell balloon | `notify-send`, if installed |
+| notification | Plancia.app, else `osascript` | PowerShell balloon | `notify-send`, if installed |
 
 On Windows and Linux there is no native app: open http://127.0.0.1:7773 in Chrome
 or Edge and choose Install Plancia. It gets its own window and icon, and it still
@@ -466,10 +466,12 @@ resuming is not what you want: `plancia riprendi 42 --background --scrive
 --istruzioni "rerun the ablation"` runs it unattended, inside that task's own
 session (`claude -p --resume <id>`, `codex exec resume <id>`, same id, its own
 folder), and records the outcome. It never opens a new session behind your
-back: if the session is still open somewhere nothing starts and you get the
-message to paste (`--copia` asks for a copy instead), and only when the
+back. If the Claude Code session is still open, the work reaches it as a message
+in the same conversation: a short Haiku call delivers it, so it uses a little of
+your plan. If that fails, or if the session is a Codex one, nothing starts and you
+get the message to paste (`--copia` asks for a copy instead). Only when the
 session is really lost does a new one start, said before it does. The same
-goes for the Relaunch and Resume buttons and the MCP tool. If the
+goes for the Relaunch button and the MCP tool. If the
 ChatGPT/Codex desktop app holds a Codex thread open, the run stops and says
 so instead of failing silently. The default is read-only; `--scrive` lets
 the agent write, and that is a choice you make every time. `plancia manda
@@ -505,23 +507,6 @@ and registers its own MCP server inside `~/.codex/config.toml`. Both agents see
 the same projects, the same tasks, the same tools. The Agents view shows
 who worked on what and when the two handed work to each other, inside the
 Archive.
-
-## Where the time goes
-
-Every `claude -p` costs about five seconds of startup before it even thinks. In a
-spoken conversation that is five seconds of silence per question. Plancia takes
-three routes, in this order:
-
-| route | when | cost |
-|---|---|---|
-| commands | open a view, note a task, close one, archive a project | 0.1 s |
-| data answers | how many tasks, what should I pick up, how much did I work | 0.1 s |
-| Claude, kept warm | anything else, with the `plancia_*` tools open | 2.7 s |
-
-The Claude process stays alive between questions instead of being restarted, so
-only the first one pays the startup, and the panel warms it up the moment you
-open it. The daily recap is precomputed at the end of every cold pass: asking for
-it costs 20 ms instead of ten seconds.
 
 `bin/plancia-hook --prova` prints what it would hand to Claude without queueing
 anything: testing the hook must not leave a session in the archive that never
@@ -657,8 +642,7 @@ with no session id and a current folder outside every named compartment is the
 default one and sees the default one; inside a named compartment's folder it
 sees that one. The dashboard's "Ask" works from the compartment picked
 in the selector, and from a named compartment a free-form question is answered
-with that compartment's data in the prompt, not by the warm process with the
-Plancia tools. A run started from a compartment belongs to it, even when its
+with that compartment's data in the prompt. A run started from a compartment belongs to it, even when its
 project has no folder. Commands that administer all of Plancia (`init`, `riordina
 --applica`, `riprendi --backfill`) are refused from a named compartment. With
 compartments on, `briefing.md` is not written (one file per compartment instead)

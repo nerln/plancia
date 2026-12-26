@@ -135,7 +135,7 @@ const DISEGNA = {
     const v = b.voci[0];
     const testo = d.blocchi.find((x) => x.tipo === 'testo');
     const scritto = testo && testo.fonte === 'modello' ? testo.voci[testo.voci.length - 1] : null;
-    const vai = v && (v.url ? `<a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">${P('apri')}</a>`
+    const vai = v && (indirizzo(v.url) ? `<a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">${P('apri')}</a>`
       : v.task ? `<a class="btn" href="#/lavagna/${v.task}">${P('apri')}</a>`
       : v.progetto ? `<a class="btn" href="#/progetti/${encodeURIComponent(v.progetto)}">${P('apri')}</a>` : '');
     const acceso = d.riepiloghi.acceso;
@@ -182,18 +182,18 @@ const DISEGNA = {
       <div class="riga p-prova">
         ${v.immagine ? `<a class="p-mini" href="${v.immagine}"><img src="${v.immagine}" alt="${esc(v.alt || '')}" loading="lazy"></a>` : ''}
         <div class="txt"><div class="t">${esc(v.titolo)}</div>${v.perche || v.testo ? `<div class="s">${esc(v.perche || v.testo)}</div>` : ''}</div>
-        <div class="side">${v.url ? `<a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">${P('apri')}</a>` : ''}
+        <div class="side">${indirizzo(v.url) ? `<a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">${P('apri')}</a>` : ''}
           <button class="cerchio" data-pag="fatta" data-id="${v.id}" aria-label="${P('fatto')}: ${esc(v.titolo)}" title="${P('fatto')}"></button></div>
       </div>`).join('')}</div>`);
   },
 
   scadenze(b) {
     const righe = b.voci.map((v) => `
-      <${v.task ? `a href="#/lavagna/${v.task}"` : v.url ? `a href="${esc(v.url)}" target="_blank" rel="noopener"` : 'div'} class="riga p-scad${v.ritardo ? ' ritardo' : ''}">
+      <${v.task ? `a href="#/lavagna/${v.task}"` : indirizzo(v.url) ? `a href="${esc(v.url)}" target="_blank" rel="noopener"` : 'div'} class="riga p-scad${v.ritardo ? ' ritardo' : ''}">
         <span class="p-data"><b>${+v.quando.slice(8, 10)}</b>${esc(new Date(v.quando + 'T12:00').toLocaleDateString(LOC(), { month: 'short' }).replace('.', ''))}</span>
         <div class="txt"><div class="t">${esc(v.titolo)}</div>
           <div class="s">${esc(cap(v.detta))}${v.progetto_nome ? ' · ' + esc(v.progetto_nome) : ''}</div></div>
-      </${v.task || v.url ? 'a' : 'div'}>`).join('');
+      </${v.task || indirizzo(v.url) ? 'a' : 'div'}>`).join('');
     return sezione('scadenze', b.titolo ? esc(b.titolo) : P('scadenze'), `<div class="gruppo">${
       righe || `<p class="p-vuoto">${P('scad_0', { n: b.giorni })}</p>`}</div>`);
   },
@@ -201,7 +201,7 @@ const DISEGNA = {
   mosse(b, d) {
     const TETTO = d.modello === 'settimana' ? 16 : 12, giorni = Math.round(b.ore / 24);
     const righe = b.voci.map((v, i) => {
-      const dove = v.task ? `#/lavagna/${v.task}` : v.progetto ? `#/progetti/${encodeURIComponent(v.progetto)}` : v.url;
+      const dove = v.task ? `#/lavagna/${v.task}` : v.progetto ? `#/progetti/${encodeURIComponent(v.progetto)}` : indirizzo(v.url);
       const sotto = [v.progetto_nome && v.progetto_nome !== v.titolo ? v.progetto_nome : '', v.dettaglio,
         v.tipo === 'scritta' ? v.autore : ''].filter(Boolean).map(esc).join(' · ');
       return `<${dove ? `a href="${esc(dove)}"` : 'div'} class="riga p-mossa"${i >= TETTO ? ' hidden data-extra' : ''}>

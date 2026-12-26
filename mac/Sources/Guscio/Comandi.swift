@@ -18,7 +18,7 @@ struct Comandi: Commands {
         let _ = registraApertura()
 
         CommandGroup(before: .sidebar) {
-            ForEach(Sezione.allCases) { s in
+            ForEach(Sezione.visibili) { s in
                 Button(s.titolo) { archivio.vai(s) }
                     .keyboardShortcut(KeyEquivalent(Character(String(s.numero))), modifiers: .command)
             }

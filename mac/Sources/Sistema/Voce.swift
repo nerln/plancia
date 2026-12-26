@@ -1,5 +1,6 @@
-// Voce: riproduzione, ascolto e il pannello "Chiedi a Plancia". Il pannello
-// Jarvis, piu' grande, sta in jarvis.swift.
+// Voce: riproduzione, ascolto e il pannello "Chiedi a Plancia". Con Jarvis spento (di
+// serie) nel pannello si scrive e si legge: niente microfono, niente risposta a voce.
+// Il pannello Jarvis, piu' grande, sta in jarvis.swift.
 
 import AppKit
 import AVFoundation
@@ -108,10 +109,12 @@ final class Listener {
 
 // MARK: - pannello della voce
 
-final class VoicePanel: NSWindowController {
+final class VoicePanel: NSWindowController, NSWindowDelegate {
     private let testo = NSTextView()
     private let stato = NSTextField(labelWithString: "")
     private let bottoneParla = NSButton()
+    private let campo = NSTextField()
+    private let aVoce = Conf.jarvisAcceso
     private let bottoneRiepilogo = NSButton()
     private let bottoneStop = NSButton()
     private let scelta = NSPopUpButton()
@@ -127,8 +130,12 @@ final class VoicePanel: NSWindowController {
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
         self.init(window: panel)
+        panel.delegate = self
         costruisci()
     }
+
+    /// Chiusa la finestra non resta niente acceso: ne' il microfono ne' la voce.
+    func windowWillClose(_ notification: Notification) { ferma() }
 
     private func costruisci() {
         guard let content = window?.contentView else { return }
@@ -150,11 +157,10 @@ final class VoicePanel: NSWindowController {
         stato.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(stato)
 
-        for (b, titolo, sel) in [
-            (bottoneRiepilogo, "Riepilogo", #selector(riepilogo)),
-            (bottoneParla, "Tieni premuto e parla", #selector(parla)),
-            (bottoneStop, "Ferma", #selector(ferma)),
-        ] {
+        var bottoni = [(bottoneRiepilogo, "Riepilogo", #selector(riepilogo)),
+                       (bottoneStop, "Ferma", #selector(ferma))]
+        if aVoce { bottoni.insert((bottoneParla, "Tieni premuto e parla", #selector(parla)), at: 1) }
+        for (b, titolo, sel) in bottoni {
             b.title = titolo
             b.bezelStyle = .rounded
             b.target = self
@@ -163,6 +169,14 @@ final class VoicePanel: NSWindowController {
             content.addSubview(b)
         }
         bottoneParla.setButtonType(.pushOnPushOff)
+
+        campo.placeholderString = "Scrivi una domanda e premi Invio"
+        campo.setAccessibilityLabel("Domanda")
+        campo.target = self
+        campo.action = #selector(chiedi)
+        campo.cell?.sendsActionOnEndEditing = false
+        campo.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(campo)
 
         scelta.addItems(withTitles: ["it", "en", "es", "fr", "de", "pt"])
         scelta.selectItem(withTitle: Conf.lang)
@@ -177,18 +191,27 @@ final class VoicePanel: NSWindowController {
 
             stato.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
             stato.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
-            stato.bottomAnchor.constraint(equalTo: bottoneParla.topAnchor, constant: -8),
+            stato.bottomAnchor.constraint(equalTo: campo.topAnchor, constant: -8),
+
+            campo.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
+            campo.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            campo.bottomAnchor.constraint(equalTo: bottoneRiepilogo.topAnchor, constant: -10),
 
             bottoneRiepilogo.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             bottoneRiepilogo.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
-            bottoneParla.leadingAnchor.constraint(equalTo: bottoneRiepilogo.trailingAnchor, constant: 8),
-            bottoneParla.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
-            bottoneStop.leadingAnchor.constraint(equalTo: bottoneParla.trailingAnchor, constant: 8),
+            bottoneStop.leadingAnchor.constraint(
+                equalTo: (aVoce ? bottoneParla : bottoneRiepilogo).trailingAnchor, constant: 8),
             bottoneStop.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
             scelta.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
             scelta.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
             scelta.widthAnchor.constraint(equalToConstant: 66),
         ])
+        if aVoce {
+            NSLayoutConstraint.activate([
+                bottoneParla.leadingAnchor.constraint(equalTo: bottoneRiepilogo.trailingAnchor, constant: 8),
+                bottoneParla.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
+            ])
+        }
     }
 
     private var lingua: String { scelta.titleOfSelectedItem ?? Conf.lang }
@@ -237,7 +260,14 @@ final class VoicePanel: NSWindowController {
         lavora(false, "")
     }
 
+    @objc private func chiedi() {
+        guard !occupato, !campo.stringValue.trimmed.isEmpty else { return }
+        invia(campo.stringValue)
+        campo.stringValue = ""
+    }
+
     @objc func parla() {
+        guard aVoce else { return }
         if listener.attivo {
             listener.stop()
             bottoneParla.state = .off
@@ -269,11 +299,12 @@ final class VoicePanel: NSWindowController {
         lavora(true, "ci penso…")
         mostra(q + "\n\n…")
         API.request("/api/voice/ask", method: "POST",
-                    body: ["domanda": q, "lang": lingua, "voce": true]) { j, err in
+                    body: ["domanda": q, "lang": lingua, "voce": aVoce]) { j, err in
             self.lavora(false, "")
             if let err = err { return self.mostra("Errore: \(err)") }
             let risposta = (j?["risposta"] as? String) ?? ""
             self.mostra("\(q)\n\n\(risposta)")
+            guard self.aVoce else { return }
             if let file = j?["file"] as? String { Player.shared.play(path: file) }
             else { self.scaricaEsuona(j?["url"] as? String) }
         }
@@ -288,6 +319,7 @@ final class VoicePanel: NSWindowController {
         window?.center()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+        window?.makeFirstResponder(campo)
         NSApp.activate(ignoringOtherApps: true)
     }
 

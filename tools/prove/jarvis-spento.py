@@ -6,7 +6,7 @@ Il codice resta, dietro `"jarvis": true` in config.json. Qui si prova che senza 
    la scheda della dashboard (`conferma`, `rifiuta`: il pulsante Rilancia) funziona come prima;
 2. `plancia jarvis` lo dice, esce 1 e non fa niente, e non compare nell'elenco dei comandi;
 3. l'app Mac non registra la scorciatoia, non mostra voci di menu, non apre il pannello e non
-   chiede il microfono (letto nei sorgenti: compilarla e aprirla qui no);
+   chiede il microfono, nemmeno in «Chiedi a Plancia» (letto nei sorgenti: aprirla qui no);
 4. README, sito, testo della skill e guida della dashboard non ne parlano;
 5. la prova che apre il pannello sullo schermo non fa parte del rilascio e da sola non parte.
 """
@@ -117,6 +117,18 @@ def esegui(prova):
     guardia = azioni.find('if !Conf.jarvisAcceso, azione == "jarvis" || azione == "permessi"')
     prova("app: plancia://jarvis e plancia://permessi da spento non fanno niente",
           0 < guardia < azioni.find("switch azione {"))
+
+    # «Chiedi a Plancia» resta, ma si scrive e si legge
+    chiedi = swift("Sistema/Voce.swift")
+    prova("app: «Chiedi a Plancia» da spento non ha il pulsante del microfono e non lo apre",
+          "private let aVoce = Conf.jarvisAcceso" in chiedi
+          and "if aVoce { bottoni.insert((bottoneParla" in chiedi
+          and re.search(r"@objc func parla\(\) \{\s+guard aVoce else \{ return \}", chiedi)
+          and chiedi.count("listener.start(") == 1)
+    prova("...non risponde a voce", '"voce": aVoce' in chiedi and "guard self.aVoce else { return }" in chiedi)
+    prova("...e chiusa la finestra ferma ascolto e voce",
+          "panel.delegate = self" in chiedi
+          and "func windowWillClose(_ notification: Notification) { ferma() }" in chiedi)
 
     # ---- 4. i testi
     testi = {n: (RADICE / n).read_text("utf-8") for n in

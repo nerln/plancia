@@ -11,6 +11,11 @@
 import AppKit
 import SwiftUI
 
+extension Sezione {
+    /// Le sezioni da mostrare: Macchina solo se su questo Mac c'e' il comando faro.
+    static var visibili: [Sezione] { allCases.filter { $0 != .macchina || Faro.eseguibile() != nil } }
+}
+
 /// Una riga di `faro json`.
 struct RigaFaro: Identifiable, Hashable {
     let id: String

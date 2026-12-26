@@ -486,6 +486,10 @@ function traduciShell() {
 }
 
 /* ---------------------------------------------------------------- utilità */
+/* Un indirizzo scritto da un agente diventa un collegamento solo se e' un indirizzo: un
+   `javascript:` girerebbe dentro la pagina. */
+const indirizzo = (u) => (/^(https?|claude|plancia):\/\//i.test(u || '') ? u : '');
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1722,7 +1726,7 @@ DETTAGLI.progetti = async (key) => {
         <div class="s">${esc(r.description || cartellaCorta(r.local_path) || '')}</div></div>
         <div class="side">${r.visibility ? `<span class="tag">${esc(r.visibility)}</span>` : ''}
         ${r.dirty ? `<span class="tag warn">${r.dirty} ${T('modifiche')}</span>` : ''}
-        ${r.url ? `<a class="mini" href="${esc(r.url)}" target="_blank" rel="noopener">github</a>` : ''}</div>
+        ${indirizzo(r.url) ? `<a class="mini" href="${esc(r.url)}" target="_blank" rel="noopener">github</a>` : ''}</div>
       </div>`).join('')}</div>`) : ''}
 
     ${d.commit.length ? section(T('Commit recenti'), `<div class="elenco">${
@@ -1839,7 +1843,7 @@ DETTAGLI.social = async (id) => {
     <div class="azioni">
       ${NEXT[p.status] ? `<button class="btn primary" data-act="post-next" data-id="${p.id}" data-next="${NEXT[p.status]}">→ ${T(NEXT[p.status])}</button>` : ''}
       ${p.status !== 'pubblicato' ? `<button class="btn" data-act="post-edit" data-id="${p.id}">${T('Aggiungi indirizzo')}</button>` : ''}
-      ${p.url ? `<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">${T('apri')}</a>` : ''}
+      ${indirizzo(p.url) ? `<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">${T('apri')}</a>` : ''}
     </div>`;
 };
 

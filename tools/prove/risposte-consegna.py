@@ -10,6 +10,7 @@ vedeva (plancia/recapito.py, pagina.py, api._riparti; 26/12/2026). Cinque casi v
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -237,6 +238,19 @@ def dentro(prova) -> None:
         js = (a_parte.RADICE / "web" / "pagina.js").read_text("utf-8")
         prova("la pagina manda l'impronta della carta, e mostra la frase che partira'",
               "impronta: prima.impronta" in js and "P('con_frase'" in js)
+        # ---- un indirizzo e' un indirizzo
+        cattivo = "javascript:alert(1)"
+        prova("un post non accetta un indirizzo javascript:, ne' nuovo ne' cambiato",
+              "https" in rifiuta(lambda: actions.post_add(conn, "x", url=cattivo))
+              and "https" in rifiuta(lambda: actions.post_update(
+                  conn, actions.post_add(conn, "y", url="https://sito.example/1")["id"], url=cattivo))
+              and actions.post_add(conn, "z")["url"] is None)
+        tutto = js + (a_parte.RADICE / "web" / "app.js").read_text("utf-8")
+        nudi = [r.strip()[:120] for r in tutto.splitlines()
+                if re.search(r'href="\$\{esc\((\w+\.url|dove)\)', r)
+                and "indirizzo(" not in r and "${dove ?" not in r]
+        prova("e la dashboard non ne fa un collegamento, nemmeno di uno gia' scritto",
+              nudi == [] and ": indirizzo(v.url);" in js, str(nudi))
         srv.shutdown()
         srv.server_close()
     finally:

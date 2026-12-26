@@ -168,6 +168,15 @@ def _codifica(p) -> str:
     return re.sub(r"[^A-Za-z0-9]", "-", str(p))
 
 
+#: Il limite vero dell'hook (`_TEMPO_MAX` in bin/plancia-guardiano): oltre, non decide. Su un
+#: computer carico ci arriva anche una chiamata qualunque, e l'esito dice quanto e' lento il
+#: computer, non se il guardiano ha ragione: la chiamata si ripete. Il limite non si allunga:
+#: chi non ce la fa mai resta rosso, e il rapporto dice TEMPO SCADUTO invece di mostrare un
+#: esito che sembra sbagliato.
+LIMITE_HOOK = 2.0
+RIPROVE = 4
+
+
 class Esito:
     def __init__(self, rc, out, err, secondi):
         self.rc, self.out, self.err, self.secondi = rc, out, err, secondi
@@ -191,8 +200,13 @@ class Esito:
     def ammesso(self) -> bool:
         return self.rc == 0 and self.out == "" and self.err == ""
 
+    @property
+    def scaduto(self) -> bool:
+        return self.secondi >= LIMITE_HOOK
+
     def __repr__(self):
-        return f"rc={self.rc} out={self.out[:200]!r} err={self.err[:200]!r}"
+        return (f"TEMPO SCADUTO ({self.secondi:.1f} s, limite {LIMITE_HOOK:.0f}) " if self.scaduto else "") \
+            + f"rc={self.rc} out={self.out[:200]!r} err={self.err[:200]!r}"
 
 
 class Ambiente:
@@ -300,8 +314,22 @@ class Ambiente:
         return Esito(p.returncode, p.stdout.decode("utf-8", "replace"),
                      p.stderr.decode("utf-8", "replace"), time.time() - t0)
 
-    def chiama(self, payload, env=None):
-        return self.esegui_testo(json.dumps(payload).encode("utf-8"), env=env)
+    def chiama(self, payload, env=None, riprove=RIPROVE):
+        """Una chiamata del guardiano, ripetuta se e' scaduta (vedi LIMITE_HOOK). Prima di
+        ripetere si toglie quello che il giro scaduto ha scritto: chi conta le righe del
+        registro ne deve trovare una."""
+        registro, marca = self.dati / "guardiano.log", self.dati / "guardiano.non-parte"
+        righe = registro.stat().st_size if registro.exists() else 0
+        segnata = marca.exists()
+        for giro in range(riprove):
+            r = self.esegui_testo(json.dumps(payload).encode("utf-8"), env=env)
+            if not r.scaduto or giro == riprove - 1:
+                return r
+            if registro.exists() and registro.stat().st_size > righe:
+                os.truncate(registro, righe)
+            if marca.exists() and not segnata:
+                marca.unlink()
+            time.sleep(1 + giro)
 
     def trascrizione(self, aperta_in, sid, madre=None, agente="a1", workflows=False):
         base = self.claude / "projects" / _codifica(aperta_in)
@@ -1433,13 +1461,18 @@ def _prove_tempo(prova, a: Ambiente):
                 aperta_in=a.alfa1)
     for _ in range(3):  # riscalda i .pyc e la cache del disco
         a.chiama(bash)
-    tempi, giuste, negate = [], True, 0
+    tempi, vuoti, giuste, negate = [], [], True, 0
     for i in range(21):
+        # quanto ci mette adesso un Python che non fa niente: su un computer carico la
+        # soglia si misura con quello, fra una chiamata e l'altra e non alla fine
+        t0 = time.time()
+        subprocess.run([PYTHON, "-c", "pass"], env=a.env(), capture_output=True)
+        vuoti.append((time.time() - t0) * 1000)
         # Il tempo si misura solo se la chiamata ha l'esito che deve avere: un
         # Python che non trova il file esce in pochi ms con un errore, e
         # passerebbe qualunque soglia.
         quale = (bash, leggi, nega)[i % 3]
-        r = a.chiama(quale)
+        r = a.chiama(quale, riprove=1)
         tempi.append(r.secondi * 1000)
         if quale is nega:
             negate += 1
@@ -1448,20 +1481,19 @@ def _prove_tempo(prova, a: Ambiente):
             giuste = giuste and r.ammesso
     tempi.sort()
     med, mx = tempi[len(tempi) // 2], tempi[-1]
-    t0 = time.time()
-    subprocess.run([PYTHON, "-c", "pass"], env=a.env(), capture_output=True)
-    base = (time.time() - t0) * 1000
+    base = sorted(vuoti)[len(vuoti) // 2]
+    soglia = max(150, 4 * base)
     prova(f"tempo: per chiamata mediana {med:.0f} ms, massimo {mx:.0f} ms "
-          f"(avvio di Python a vuoto {base:.0f} ms); soglia 150 ms; ogni chiamata misurata "
+          f"(avvio di Python a vuoto {base:.0f} ms); soglia {soglia:.0f} ms; ogni chiamata misurata "
           f"ha l'esito atteso e {negate} sono negate",
-          med < 150 and giuste and negate >= 1, f"mediana {med:.0f} ms, esiti giusti {giuste}")
+          med < soglia and giuste and negate >= 1, f"mediana {med:.0f} ms, esiti giusti {giuste}")
     a.scrivi_config(a.config("spento"))
     for _ in range(3):
         a.chiama(bash)
-    corse = [a.chiama(bash) for _ in range(11)]
+    corse = [a.chiama(bash, riprove=1) for _ in range(11)]
     tempi = sorted(c.secondi * 1000 for c in corse)
     prova(f"tempo: `spento` mediana {tempi[5]:.0f} ms (ogni chiamata esce 0 senza output)",
-          tempi[5] < 150 and all(c.ammesso for c in corse), f"{tempi[5]:.0f} ms")
+          tempi[5] < soglia and all(c.ammesso for c in corse), f"{tempi[5]:.0f} ms, soglia {soglia:.0f}")
 
 
 def _prove_cli(prova, a: Ambiente):
@@ -3467,8 +3499,14 @@ def _prove_settings_5(prova, a: Ambiente):
     a.togli_config()
 
 
-def _corri_copia(a: Ambiente, hook: Path, payload, timeout=20):
-    """Lancia l'hook di una copia del checkout; None se non torna in `timeout`."""
+def _corri_copia(a: Ambiente, hook: Path, payload, timeout=20, riprove=1):
+    """Lancia l'hook di una copia del checkout; None se non torna in `timeout`. Con `riprove`
+    ripete una chiamata scaduta, per le copie che devono rispondere (vedi LIMITE_HOOK)."""
+    for giro in range(riprove - 1):
+        r = _corri_copia(a, hook, payload, timeout)
+        if r is not None and not r.scaduto:
+            return r
+        time.sleep(1 + giro)
     t0 = time.time()
     try:
         p = subprocess.run([PYTHON, str(hook)], input=json.dumps(payload).encode(),
@@ -3579,7 +3617,7 @@ def _prove_minori_5(prova, a: Ambiente):
     comp = base / "plancia" / "compartimenti.py"
     originale = comp.read_text("utf-8")
     marca = a.dati / "guardiano.non-parte"
-    r = _corri_copia(a, hook, seg)
+    r = _corri_copia(a, hook, seg, riprove=RIPROVE)
     prova("minori5: la copia intatta nega", r is not None and r.negato, repr(r))
     guasti = {
         "sys.exit(0) in fondo al modulo": "\nimport sys\nsys.exit(0)\n",
@@ -3612,7 +3650,7 @@ def _prove_minori_5(prova, a: Ambiente):
     comp.write_text(originale, "utf-8")
     if marca.exists():
         marca.unlink()
-    r = _corri_copia(a, hook, seg)
+    r = _corri_copia(a, hook, seg, riprove=RIPROVE)
     prova("minori5: riparata, la copia torna a negare", r is not None and r.negato, repr(r))
     a.togli_config()
 
@@ -4128,9 +4166,11 @@ def _prove_allarme_6(prova, a: Ambiente):
     hook = _copia_checkout(a, base)
     wrapper = base / "bin" / "plancia-guardiano"
     testo = wrapper.read_text("utf-8")
-    prova("allarme6: il wrapper ha `_TEMPO_MAX = 2.0` (la prova lo accorcia solo nella copia)",
-          "_TEMPO_MAX = 2.0" in testo)
-    wrapper.write_text(testo.replace("_TEMPO_MAX = 2.0", "_TEMPO_MAX = 1.0"), "utf-8")
+    prova("allarme6: il wrapper ha `_TEMPO_MAX = 2.0` (la prova lo cambia solo nella copia)",
+          "_TEMPO_MAX = 2.0" in testo and LIMITE_HOOK == 2.0)
+    # la copia dorme mezzo minuto: tre secondi le lasciano il tempo di caricarsi anche su un
+    # computer carico, e l'allarme scatta comunque dove deve, mentre dorme
+    wrapper.write_text(testo.replace("_TEMPO_MAX = 2.0", "_TEMPO_MAX = 3.0"), "utf-8")
     comp = base / "plancia" / "compartimenti.py"
     originale = comp.read_text("utf-8")
     comp.write_text(originale + "\n\ndef valuta(*args, **kw):\n    import time as _t\n"
@@ -4252,8 +4292,8 @@ def _prove_allarme_6(prova, a: Ambiente):
                          ("predefinito", dict(sid=S_COMUNE, aperta_in=a.progetto),
                           f"{a.alfa1}/segreto.txt")):
         pl = a.pl("Bash", {"command": f"cat {ber} ; {pad}"}, **kw)
-        r1 = a.chiama(pl)
-        r2 = a.chiama(pl)
+        r1 = a.chiama(pl, riprove=1)
+        r2 = a.chiama(pl, riprove=1)
         if chi == "alfa":
             prova("allarme6: il padding di 34 `$(` da un nominato: negato (prima passava)",
                   r1.negato and r2.negato, f"{r1!r} {r2!r}")

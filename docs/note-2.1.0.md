@@ -18,9 +18,9 @@ the chat that asked.
 
 - Resume delivers a task to a Claude Code session that is still open, as a message in the same
   conversation.
-- Mac app: a Machine section, a Tools submenu, and notifications signed by Plancia instead of
-  Script Editor. The new page is in the browser; in the Mac app Today stays as it was, with the
-  Summaries switch in Settings.
+- Mac app: notifications are signed by Plancia instead of Script Editor. The new page is in the
+  browser; in the Mac app Today stays as it was, with the Summaries switch in Settings.
+- "Ask Plancia" in the Mac app is now something you type: no microphone and no spoken answer.
 - Token counts on the page count each answer once. The totals in Archive still repeat some
   answers and read higher than they should.
 - The voice panel (Jarvis) is off: no shortcut, no menu entry, no microphone. The code is still
@@ -29,6 +29,12 @@ the chat that asked.
   tens of seconds at every refresh.
 - The hooks stay silent on turns no person wrote, and stay under a size limit
   (`plancia misura-hook` shows it).
+
+## Security
+
+- The local server now answers only requests addressed to this computer (`127.0.0.1`, `localhost`
+  or `[::1]`, on its own port) and refuses anything sent by another web page. Earlier versions
+  did not check this. **If you use 2.0.0 or older, update.**
 
 ## Known limits
 

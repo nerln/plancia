@@ -3,6 +3,7 @@ non divergono mai.
 """
 
 import json
+import re
 
 from . import briefing, eventi, lavagna, store
 
@@ -156,6 +157,14 @@ def tasks_list(conn, status=None, project=None, limit=50) -> list:
 # post
 # --------------------------------------------------------------------------
 
+def _url_post(valore) -> str:
+    """L'indirizzo di un post diventa un collegamento della dashboard: solo http e https."""
+    u = str(valore or "").strip()
+    if u and not re.match(r"^https?://\S+$", u):
+        raise BadInput("url: serve un indirizzo http:// o https://")
+    return u
+
+
 def post_add(conn, text, platform="x", status="bozza", project=None, url=None,
              source_ref="", scheduled_for=None, session_id=None, media="",
              compartimento="") -> dict:
@@ -171,7 +180,7 @@ def post_add(conn, text, platform="x", status="bozza", project=None, url=None,
         "INSERT INTO posts(platform, status, text, url, project_id, source_ref, "
         "scheduled_for, published_at, session_id, media, created_at, updated_at) "
         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-        (platform, status, text, url, pid, source_ref or "", scheduled_for,
+        (platform, status, text, _url_post(url) or None, pid, source_ref or "", scheduled_for,
          ts if status == "pubblicato" else None, session_id, media or "", ts, ts),
     )
     oid = cur.lastrowid
@@ -208,7 +217,7 @@ def post_update(conn, oid, **fields) -> dict:
     for col in ("text", "url", "source_ref", "scheduled_for", "platform", "media"):
         if fields.get(col) is not None:
             updates.append(f"{col}=?")
-            values.append(fields[col])
+            values.append(_url_post(fields[col]) if col == "url" else fields[col])
     if fields.get("metrics") is not None:
         updates.append("metrics=?")
         values.append(json.dumps(fields["metrics"]) if not isinstance(fields["metrics"], str)

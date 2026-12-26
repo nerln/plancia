@@ -19,14 +19,18 @@ extension DelegatoApp {
         menu.addItem(voceMenu("Apri nel browser", #selector(apriNelBrowser), "b"))
         menu.addItem(voceMenu("Aggiorna i dati", #selector(sincronizza), "u"))
         menu.addItem(voceMenu("Salva una schermata", #selector(schermata), "s"))
-        // La barra dei menu fa da capitaneria: la macchina e gli strumenti del porto.
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(voceMenu("Macchina…", #selector(apriMacchina), "m"))
-        let strumenti = NSMenuItem(title: "Strumenti", action: nil, keyEquivalent: "")
-        let sotto = NSMenu(title: "Strumenti")
-        sotto.delegate = MenuStrumenti.condiviso
-        strumenti.submenu = sotto
-        menu.addItem(strumenti)
+        // La macchina e gli strumenti del porto si leggono da due comandi, faro e capitaneria:
+        // su un Mac che non li ha queste voci non ci sono.
+        let macchina = Sezione.visibili.contains(.macchina), capitaneria = MenuStrumenti.eseguibile() != nil
+        if macchina || capitaneria { menu.addItem(NSMenuItem.separator()) }
+        if macchina { menu.addItem(voceMenu("Macchina…", #selector(apriMacchina), "m")) }
+        if capitaneria {
+            let strumenti = NSMenuItem(title: "Strumenti", action: nil, keyEquivalent: "")
+            let sotto = NSMenu(title: "Strumenti")
+            sotto.delegate = MenuStrumenti.condiviso
+            strumenti.submenu = sotto
+            menu.addItem(strumenti)
+        }
         // Compare solo finche' serve: una voce di menu che non serve piu' e' rumore.
         if Conf.jarvisAcceso, !AscoltoContinuo.stato.micro || !AscoltoContinuo.stato.voce {
             menu.addItem(NSMenuItem.separator())
@@ -98,12 +102,15 @@ final class MenuStrumenti: NSObject, NSMenuDelegate {
         for t in testi { menu.addItem(NSMenuItem(title: t, action: nil, keyEquivalent: "")) }
     }
 
+    nonisolated static func eseguibile() -> String? {
+        let casa = FileManager.default.homeDirectoryForCurrentUser.path
+        return ["\(casa)/.local/bin/capitaneria", "/opt/homebrew/bin/capitaneria",
+                "/usr/local/bin/capitaneria"].first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
     /// Una riga per strumento: pallino pieno se gira, cosa fa, file non committati.
     nonisolated static func leggi() -> [String] {
-        let casa = FileManager.default.homeDirectoryForCurrentUser.path
-        guard let exe = ["\(casa)/.local/bin/capitaneria", "/opt/homebrew/bin/capitaneria",
-                         "/usr/local/bin/capitaneria"].first(where: { FileManager.default.isExecutableFile(atPath: $0) })
-        else { return [] }
+        guard let exe = eseguibile() else { return [] }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = ["json"]

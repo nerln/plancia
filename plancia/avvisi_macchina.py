@@ -12,8 +12,8 @@ per episodio, non a ogni lettura:
   sono piu'. Il rimedio e' `faro reap` (o "Chiudi gli orfani" nella vista Macchina):
   qui non si chiude niente.
 
-Solo su macOS, solo con Plancia.app (la notifica senza app arriverebbe da Script
-Editor: meglio niente), e spento con `"avvisi_macchina": false` in config.json.
+Spenti di serie: li accende `"avvisi_macchina": true` in config.json. Solo su macOS, e
+solo mentre Plancia.app e' aperta: un avviso non deve aprire un'app che era chiusa.
 """
 
 import json
@@ -134,13 +134,29 @@ def ciclo(notifica, episodi=None, periodo=PERIODO_SECONDI, swap_fn=swap_usato,
             dormi(periodo)
 
 
-def avvia(cfg: dict):
-    """Fa partire il thread se ha senso: macOS, avvisi accesi, Plancia.app che risponde."""
-    from . import piattaforma
-    if piattaforma._p(None) != piattaforma.MAC or cfg.get("avvisi_macchina") is False:
+def app_aperta() -> bool:
+    try:
+        return subprocess.run(["pgrep", "-x", "Plancia"], capture_output=True,
+                              timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
         return False
-    from .cli import _notifica_con_app
+
+
+def notifica(titolo, testo, aperta=app_aperta, manda=None) -> bool:
+    """Un indirizzo plancia:// aprirebbe l'app: a finestra chiusa non si manda niente."""
+    if not aperta():
+        return False
+    if manda is None:
+        from .cli import _notifica_con_app as manda
+    return manda(titolo, testo)
+
+
+def avvia(cfg: dict):
+    """Fa partire il thread se e' acceso in config.json, su macOS."""
+    from . import piattaforma
+    if piattaforma._p(None) != piattaforma.MAC or cfg.get("avvisi_macchina") is not True:
+        return False
     soglia = cfg.get("avviso_swap_gb", SOGLIA_SWAP_GB)
-    t = threading.Thread(target=ciclo, args=(_notifica_con_app, Episodi(soglia)), daemon=True)
+    t = threading.Thread(target=ciclo, args=(notifica, Episodi(soglia)), daemon=True)
     t.start()
     return True

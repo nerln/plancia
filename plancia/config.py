@@ -94,6 +94,9 @@ DEFAULTS = {
     # Jarvis, il pannello vocale dell'app Mac: spento. Con false niente scorciatoia, niente
     # voci di menu, niente microfono, e il server non scalda ne' il modello ne' la voce.
     "jarvis": False,
+    # Le notifiche di Plancia.app su swap alto e processi orfani (plancia/avvisi_macchina.py):
+    # solo macOS, solo con `true`, e solo mentre l'app e' gia' aperta.
+    "avvisi_macchina": False,
 }
 
 

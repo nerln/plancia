@@ -15,7 +15,7 @@ struct BarraLaterale: View {
             barraLegno
         } else {
             List(selection: selezione) {
-                ForEach(Sezione.allCases) { s in
+                ForEach(Sezione.visibili) { s in
                     Label(s.titolo, systemImage: s.simbolo)
                         .badge(archivio.conteggio(s) ?? 0)
                         .tag(s)
@@ -37,8 +37,7 @@ struct BarraLaterale: View {
     private let gruppi: [(titolo: (String, String), voci: [Sezione])] = [
         (("Lavoro", "Work"), [.oggi, .task, .progetti, .social]),
         (("Sapere", "Knowledge"), [.memoria, .archivio]),
-        (("Questo Mac", "This Mac"), [.macchina]),
-    ]
+    ] + (Sezione.visibili.contains(.macchina) ? [(("Questo Mac", "This Mac"), [.macchina])] : [])
 
     private var barraLegno: some View {
         List(selection: selezione) {

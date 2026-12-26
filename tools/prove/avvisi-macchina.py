@@ -1,5 +1,7 @@
 """Gli avvisi della macchina (plancia/avvisi_macchina.py): swap alto e orfani, una
-notifica per episodio, decisa dal server gia' acceso."""
+notifica per episodio, decisa dal server gia' acceso. Spenti di serie."""
+
+from pathlib import Path
 
 
 def esegui(prova):
@@ -58,5 +60,19 @@ def esegui(prova):
     a.ciclo(lambda *x: None, a.Episodi(2), swap_fn=esplode, orfani_fn=lambda: None,
             giri=2, dormi=lambda s: None)
     prova("ciclo: un'eccezione in una lettura non ferma il thread del server", True)
-    prova("avvio: spento con avvisi_macchina false in config.json",
-          a.avvia({"avvisi_macchina": False}) is False)
+    from plancia import config
+    prova("avvio: spenti di serie, li accende solo un true in config.json",
+          config.DEFAULTS["avvisi_macchina"] is False and not any(
+              a.avvia({"avvisi_macchina": v} if v != "" else {}) for v in ("", False, None, 1, "true")))
+    mac = Path(__file__).resolve().parent.parent.parent / "mac" / "Sources"
+    leggi = lambda f: (mac / f).read_text("utf-8")
+    prova("app: Macchina e Strumenti ci sono solo dove ci sono faro e capitaneria",
+          "allCases.filter { $0 != .macchina || Faro.eseguibile() != nil }" in leggi("Viste/Macchina.swift")
+          and "Sezione.allCases" not in leggi("Guscio/Barra.swift") + leggi("Guscio/Comandi.swift")
+          and "if macchina { menu.addItem(voceMenu(\"Macchina…\"" in leggi("Sistema/BarraMenu.swift")
+          and "capitaneria = MenuStrumenti.eseguibile() != nil" in leggi("Sistema/BarraMenu.swift"))
+    mandati = []
+    manda = lambda t, x: mandati.append(t) or True
+    prova("con Plancia.app chiusa non si manda niente: l'avviso la aprirebbe",
+          a.notifica("Swap", "x", aperta=lambda: False, manda=manda) is False and mandati == []
+          and a.notifica("Swap", "x", aperta=lambda: True, manda=manda) is True and mandati == ["Swap"])

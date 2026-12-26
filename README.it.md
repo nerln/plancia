@@ -184,7 +184,7 @@ Cosa usa ciascun sistema sotto il cofano:
 | Riprendi apre | Terminale | Windows Terminal, altrimenti una nuova finestra di console | il primo tra x-terminal-emulator, gnome-terminal, konsole, xterm |
 | appunti | `pbcopy` | `clip` | wl-copy, xclip o xsel |
 | riepilogo a voce | `say` | il sintetizzatore vocale di Windows | espeak-ng (o espeak) e un lettore audio |
-| notifica | `osascript` | notifica di PowerShell | `notify-send`, se c'è |
+| notifica | Plancia.app, altrimenti `osascript` | notifica di PowerShell | `notify-send`, se c'è |
 
 Su Windows e Linux l'app nativa non c'è: apri http://127.0.0.1:7773 in Chrome o
 Edge e scegli Installa Plancia. Ha la sua finestra e la sua icona, e si apre
@@ -576,11 +576,13 @@ riprendere non è quello che vuoi: `plancia riprendi 42 --background --scrive
 --istruzioni "rilancia l'ablation"` lo lancia senza sorveglianza, dentro la
 sessione di quel task (`claude -p --resume <id>`, `codex exec resume <id>`,
 stesso id, stessa cartella), e ne registra l'esito. Non apre mai una sessione
-nuova di nascosto: se la sessione è ancora aperta da qualche parte non parte
-niente e ti torna il messaggio da incollare (`--copia` ne chiede invece una
-copia), e solo quando la sessione è davvero persa ne parte una nuova, detto
-prima. Vale anche per i pulsanti Rilancia e Riprendi, per il tool
-MCP. Se l'app ChatGPT/Codex tiene aperto un thread di Codex, il lancio si
+nuova di nascosto. Se la sessione di Claude Code è ancora aperta, il lavoro le
+arriva come messaggio nella stessa conversazione: lo consegna una piccola
+chiamata a Haiku, che usa un po' del tuo piano. Se non ci riesce, o se la
+sessione è di Codex, non parte niente e ti torna il messaggio da incollare
+(`--copia` ne chiede invece una copia). Solo quando la sessione è davvero persa
+ne parte una nuova, detto prima. Vale anche per il pulsante Rilancia e per il
+tool MCP. Se l'app ChatGPT/Codex tiene aperto un thread di Codex, il lancio si
 ferma e lo dice invece di fallire muto. Il modo predefinito è di sola
 lettura; `--scrive` lo lascia scrivere, ed è una scelta che fai ogni volta.
 `plancia manda "rilancia l'ablation" --agente codex --progetto atlas` è il
@@ -616,23 +618,6 @@ Claude Code, e registra il proprio server MCP dentro `~/.codex/config.toml`. I d
 agenti vedono gli stessi progetti, gli stessi task, gli stessi tool. La
 sezione Agenti dell'Archivio mostra chi ha lavorato su cosa e quando si sono
 passati il lavoro.
-
-## Dove se ne va il tempo
-
-Ogni `claude -p` costa cinque secondi di avvio prima ancora di pensare. In una
-conversazione a voce sono cinque secondi di silenzio a domanda. Plancia prende
-tre strade, in quest'ordine:
-
-| strada | quando | costo |
-|---|---|---|
-| comandi | apri una vista, segna un task, chiudilo, annulla un lancio, archivia | 0,1 s |
-| risposte dai dati | quanti task, cosa riprendo, quanto ho lavorato | 0,1 s |
-| Claude, tenuto caldo | tutto il resto, con i tool `plancia_*` aperti | 2,7 s |
-
-Il processo Claude resta vivo fra una domanda e l'altra invece di ripartire ogni
-volta, quindi solo la prima paga l'avvio, e il pannello lo scalda appena lo apri.
-Il riepilogo si prepara alla fine di ogni giro freddo: chiederlo costa 20
-millisecondi invece di dieci secondi.
 
 `bin/plancia-hook --prova` stampa quello che passerebbe a Claude senza mettere
 in coda niente: provarlo non deve sporcare l'archivio con una sessione mai
@@ -770,8 +755,7 @@ rifiutata. Un terminale umano senza id di sessione e con la cartella corrente
 fuori da ogni nominato e' il predefinito e vede il predefinito; dentro la cartella
 di un nominato vede quel nominato. "Chiedi" nella dashboard lavora dal
 compartimento scelto nel selettore, e da un nominato una domanda libera si
-risponde con i dati di quel compartimento nel prompt, non con il processo caldo e
-i tool di Plancia. Un lancio partito da un compartimento e' di quel compartimento,
+risponde con i dati di quel compartimento nel prompt. Un lancio partito da un compartimento e' di quel compartimento,
 anche se il suo progetto non ha una cartella. I comandi che amministrano tutta
 Plancia (`init`, `riordina --applica`, `riprendi --backfill`) da un nominato sono
 rifiutati. Con i compartimenti attivi `briefing.md` non si scrive (c'e' un file
