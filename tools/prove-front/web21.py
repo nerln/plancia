@@ -361,6 +361,8 @@ def _dinamica(radice):
           var subito = document.querySelectorAll('.risultato').length;
           var gruppi = [].map.call(document.querySelectorAll('.risultati h2'), function(h){return h.textContent;});
           document.querySelector('[data-act="ambito"][data-v="progetti"]').click();
+          // i progetti vengono dall'indice locale, che puo' arrivare dopo i primi risultati del server
+          for (var j = 0; j < 80 && !document.querySelectorAll('.risultati h2').length; j++) await new Promise(function(r){ setTimeout(r, 100); });
           var soloProgetti = [].map.call(document.querySelectorAll('.risultati h2'), function(h){return h.textContent;});
           await new Promise(function(r){ setTimeout(r, 900); });
           q.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));

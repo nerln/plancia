@@ -135,9 +135,10 @@ def ciclo(notifica, episodi=None, periodo=PERIODO_SECONDI, swap_fn=swap_usato,
 
 
 def app_aperta() -> bool:
+    from . import piattaforma
     try:
         return subprocess.run(["pgrep", "-x", "Plancia"], capture_output=True,
-                              timeout=10).returncode == 0
+                              timeout=10, **piattaforma.opzioni_figlio()).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
 
