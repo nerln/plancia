@@ -318,17 +318,21 @@ class Ambiente:
         """Una chiamata del guardiano, ripetuta se e' scaduta (vedi LIMITE_HOOK). Prima di
         ripetere si toglie quello che il giro scaduto ha scritto: chi conta le righe del
         registro ne deve trovare una."""
-        registro, marca = self.dati / "guardiano.log", self.dati / "guardiano.non-parte"
-        righe = registro.stat().st_size if registro.exists() else 0
-        segnata = marca.exists()
+        # os.path e non Path.exists: una prova toglie i permessi alla cartella, e li' Path solleva
+        registro, marca = str(self.dati / "guardiano.log"), str(self.dati / "guardiano.non-parte")
+        righe = os.path.getsize(registro) if os.path.exists(registro) else 0
+        segnata = os.path.exists(marca)
         for giro in range(riprove):
             r = self.esegui_testo(json.dumps(payload).encode("utf-8"), env=env)
             if not r.scaduto or giro == riprove - 1:
                 return r
-            if registro.exists() and registro.stat().st_size > righe:
-                os.truncate(registro, righe)
-            if marca.exists() and not segnata:
-                marca.unlink()
+            try:
+                if os.path.exists(registro) and os.path.getsize(registro) > righe:
+                    os.truncate(registro, righe)
+                if os.path.exists(marca) and not segnata:
+                    os.unlink(marca)
+            except OSError:
+                pass    # senza permessi non ha scritto nemmeno lui
             time.sleep(1 + giro)
 
     def trascrizione(self, aperta_in, sid, madre=None, agente="a1", workflows=False):

@@ -517,23 +517,22 @@ def run():
                     _carica_viste()
                 from plancia import recapito
                 arrivate = recapito.prendi(record["session_id"])
-                coda = ("\n\n" + arrivate if arrivate else "") + coda
         except Exception:
             pass
         # Tutto quello che si scrive entra nel contesto della sessione: l'uscita intera
         # sta sotto plancia.briefing.TETTO_BYTE_SESSIONE, e a farne le spese e' il
-        # briefing, mai la coda.
+        # briefing, mai la coda. Le risposte arrivate escono intere, davanti e in piu'.
         try:
             if "plancia" not in sys.modules:
                 _carica_viste()   # rende importabile il pacchetto, come piu' sopra
             from plancia import briefing as _briefing
-            uscita = _briefing.uscita_sessione(text, coda)
+            uscita = _briefing.uscita_sessione(text, coda, arrivate=arrivate)
         except Exception:
             text = text[:MAX_CONTEXT].rsplit("\n", 1)[0] if len(text) > MAX_CONTEXT else text
             uscita = json.dumps({"hookSpecificOutput": {
                 "hookEventName": "SessionStart",
-                "additionalContext": text + coda,
-            }}, ensure_ascii=False) + "\n" if (text + coda).strip() else ""
+                "additionalContext": (arrivate + "\n\n" if arrivate else "") + text + coda,
+            }}, ensure_ascii=False) + "\n" if (arrivate + text + coda).strip() else ""
         if uscita:
             _scrivi_stdout(uscita)
             if arrivate:

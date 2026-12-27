@@ -338,6 +338,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        # in un riquadro invisibile dentro un'altra pagina un clic dato li' cadrebbe qui
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
         for key, val in (extra or {}).items():
             self.send_header(key, val)
         self.end_headers()

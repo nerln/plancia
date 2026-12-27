@@ -7,7 +7,8 @@ stessa cosa. Quel nome pero' resta scritto in `Host`. Qui, con un server vero:
 1. con un `Host` di fuori ogni metodo e ogni rotta danno 403, senza token e senza dati;
 2. con 127.0.0.1, localhost e [::1] alla porta giusta tutto funziona come prima;
 3. una richiesta con l'`Origin` di un'altra pagina non scrive, neanche col token giusto;
-4. senza `Host`, con due `Host` o con la porta di un altro programma: 403.
+4. senza `Host`, con due `Host` o con la porta di un altro programma: 403;
+5. nessuna risposta si puo' mettere in un riquadro invisibile dentro un'altra pagina.
 """
 
 import json
@@ -27,6 +28,8 @@ def esegui(prova):
     porta = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
+    teste = []    # le intestazioni di ogni risposta
+
     def chiedi(metodo, percorso, host=(), corpo=None, **intestazioni):
         """Una richiesta scritta a mano: le librerie mettono da se' un `Host` giusto."""
         dati = json.dumps(corpo).encode() if corpo is not None else b""
@@ -43,6 +46,7 @@ def esegui(prova):
                 pezzi.append(p)
         tutto = b"".join(pezzi).decode("utf-8", "replace")
         testa, _, sotto = tutto.partition("\r\n\r\n")
+        teste.append(testa.lower())
         return int(testa.split(" ", 2)[1]), sotto
 
     def titoli():
@@ -107,6 +111,14 @@ def esegui(prova):
         codici = [chiedi("GET", "/", h)[0] for h in
                   ([], [casa, fuori[0]], [f"127.0.0.1:{porta + 1}"], ["127.0.0.1"], [""])]
         prova("senza Host, con due Host o con un'altra porta: 403", set(codici) == {403}, str(codici))
+
+        # ---- 5. dentro la pagina di un altro
+        for p in ("/", "/app.js", "/sw.js", "/api/overview", "/non-esiste"):
+            chiedi("GET", p, [casa])
+        senza = [t.split("\r\n")[0] for t in teste if "\r\nx-frame-options: deny" not in t
+                 or "\r\ncontent-security-policy: frame-ancestors 'none'" not in t]
+        prova("nessuna risposta si lascia mettere in un riquadro da un altro sito",
+              len(teste) > 60 and not senza, str(senza)[:300])
     finally:
         srv.shutdown()
         srv.server_close()

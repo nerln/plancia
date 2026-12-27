@@ -866,7 +866,7 @@ git config core.hooksPath .githooks
 ```
 
 Accende il gancio che fa girare `python3 tools/prova.py` prima di ogni push:
-5128 controlli in pochi minuti, su un archivio finto che non tocca
+5179 controlli in pochi minuti, su un archivio finto che non tocca
 il tuo.
 
 ## Licenza

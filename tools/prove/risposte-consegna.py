@@ -106,6 +106,15 @@ def dentro(prova) -> None:
         testo = hook(1, "plancia-hook", "SessionStart")
         prova("lo stesso quando la chat si riapre",
               "Alla riapertura" in testo and recapito_di(c) == "consegnata", testo[-300:])
+        otto = [chiedi(9, f"Domanda lunga numero {i}", perche="p" * 400, se_si=f"passo {i} " + "s" * 200)
+                for i in range(8)]
+        for v in otto:
+            pagina.rispondi(conn, v["id"], "si", f"nota {v['id']} " + "n" * 300, subito=True)
+        testo = hook(9, "plancia-hook", "SessionStart")
+        prova("otto risposte lunghe per una chat chiusa arrivano tutte intere",
+              all(recapito.testo(pagina.voce(conn, v["id"])) in testo for v in otto)
+              and all(recapito_di(v) == "consegnata" for v in otto),
+              str([v["titolo"] for v in otto if recapito.testo(pagina.voce(conn, v["id"])) not in testo]))
         os.environ["CLAUDE_CODE_SESSION_ID"] = SID % 2
         d = chiedi(2, "Chiesta dal tool")
         rispondi(d)

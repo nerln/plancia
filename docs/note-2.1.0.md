@@ -20,7 +20,8 @@ the chat that asked.
   conversation.
 - Mac app: notifications are signed by Plancia instead of Script Editor. The new page is in the
   browser; in the Mac app Today stays as it was, with the Summaries switch in Settings.
-- "Ask Plancia" in the Mac app is now something you type: no microphone and no spoken answer.
+- "Ask Plancia" in the Mac app is now something you type: no microphone, and the answer is
+  written. The spoken recap is still there when you ask for it.
 - Token counts on the page count each answer once. The totals in Archive still repeat some
   answers and read higher than they should.
 - The voice panel (Jarvis) is off: no shortcut, no menu entry, no microphone. The code is still
@@ -33,8 +34,8 @@ the chat that asked.
 ## Security
 
 - The local server now answers only requests addressed to this computer (`127.0.0.1`, `localhost`
-  or `[::1]`, on its own port) and refuses anything sent by another web page. Earlier versions
-  did not check this. **If you use 2.0.0 or older, update.**
+  or `[::1]`, on its own port), refuses anything sent by another web page, and cannot be shown
+  inside one. Earlier versions did not check this. **If you use 2.0.0 or older, update.**
 
 ## Known limits
 

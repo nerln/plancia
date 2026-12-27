@@ -443,9 +443,11 @@ def _togli_briefing_altrui(viste, nomi) -> None:
 TETTO_BYTE_SESSIONE = 2000
 
 
-def uscita_sessione(testo: str, coda: str = "", tetto: int = TETTO_BYTE_SESSIONE) -> str:
+def uscita_sessione(testo: str, coda: str = "", tetto: int = TETTO_BYTE_SESSIONE,
+                    arrivate: str = "") -> str:
     """Il JSON dell'hook SessionStart, sotto `tetto` byte (UTF-8, tutto compreso), o ""
-    se non c'e' niente da dire. Si accorcia il briefing riga per riga dal fondo; la
+    se non c'e' niente da dire. `arrivate` sono le risposte date sulla pagina a questa chat:
+    escono sempre intere, fuori dal tetto, perche' dopo si segnano consegnate. Si accorcia il briefing riga per riga dal fondo; la
     `coda` (l'ancoraggio della sessione, "sessione privata") non si tocca: e' la riga
     che un briefing lungo non deve mangiare."""
     import json as _json
@@ -456,6 +458,10 @@ def uscita_sessione(testo: str, coda: str = "", tetto: int = TETTO_BYTE_SESSIONE
             "additionalContext": t,
         }}, ensure_ascii=False) + "\n"
 
+    if arrivate:
+        resto = uscita_sessione(testo, coda, tetto)
+        resto = _json.loads(resto)["hookSpecificOutput"]["additionalContext"] if resto else ""
+        return avvolgi(arrivate + ("\n\n" + resto.strip() if resto.strip() else ""))
     testo = (testo or "").strip()
     if not (testo + coda).strip():
         return ""
